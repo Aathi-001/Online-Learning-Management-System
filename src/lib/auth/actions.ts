@@ -1,19 +1,17 @@
 "use server";
 
 import type { AuthError } from "@supabase/supabase-js";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { loadProfile } from "@/lib/auth/account";
-import {
-  LEARNING_TRACKS,
-  MAX_NAME_LENGTH,
-  MIN_PASSWORD_LENGTH,
-} from "@/lib/auth/form-options";
+import { MAX_NAME_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/form-options";
 import { homeFor, safeNextPath } from "@/lib/auth/routes";
+import { getTracks } from "@/lib/courses/queries";
 import { createClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/types/lms";
 
-type Field = "name" | "email" | "password";
+type Field = "name" | "email" | "password" | "track";
 
 export interface AuthFormState {
   /** A problem with the whole form. */
@@ -113,10 +111,7 @@ export async function register(
   const name = text(formData, "name").trim();
   const email = text(formData, "email").trim();
   const password = text(formData, "password");
-  const chosenTrack = text(formData, "track");
-  const track = LEARNING_TRACKS.includes(chosenTrack)
-    ? chosenTrack
-    : LEARNING_TRACKS[0];
+  const track = text(formData, "track");
   const values = { name, email, track };
 
   const fieldErrors: AuthFormState["fieldErrors"] = {};
@@ -128,6 +123,20 @@ export async function register(
   }
   if (password.length < MIN_PASSWORD_LENGTH) {
     fieldErrors.password = `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+  }
+
+  let tracks;
+  try {
+    tracks = await getTracks();
+  } catch (error) {
+    console.error(error);
+    return { error: "Something went wrong. Please try again.", values };
+  }
+  // The form has no track field while there are no tracks.
+  if (tracks.length > 0 && !tracks.some(({ name }) => name === track)) {
+    fieldErrors.track = "Choose a track from the list.";
+    // Loads the current list, in case the chosen track was just deleted.
+    revalidatePath("/register");
   }
   if (Object.keys(fieldErrors).length > 0) return { fieldErrors, values };
 

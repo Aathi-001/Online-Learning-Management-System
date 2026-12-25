@@ -1,15 +1,30 @@
 import type { Metadata } from "next";
-import { Welcome } from "@/components/Welcome";
+import { AutoRefresh } from "@/components/admin/AutoRefresh";
+import { CourseManager } from "@/components/admin/CourseManager";
+import { StatCards } from "@/components/admin/StatCards";
 import { requireRole } from "@/lib/auth/account";
+import {
+  getAdminCourses,
+  getAdminStats,
+  getTracks,
+} from "@/lib/courses/queries";
 
-export const metadata: Metadata = { title: "Admin" };
+export const metadata: Metadata = { title: "Course management" };
 
 export default async function AdminPage() {
-  const { profile } = await requireRole(["admin"], "/admin");
+  await requireRole(["admin"], "/admin");
+  const [stats, courses, tracks] = await Promise.all([
+    getAdminStats(),
+    getAdminCourses(),
+    getTracks(),
+  ]);
+
   return (
-    <Welcome title="Admin" name={profile.name}>
-      You&apos;re signed in as an administrator. Course management and student
-      progress are coming soon.
-    </Welcome>
+    <div data-wide>
+      <AutoRefresh />
+      <CourseManager courses={courses} tracks={tracks}>
+        <StatCards stats={stats} />
+      </CourseManager>
+    </div>
   );
 }

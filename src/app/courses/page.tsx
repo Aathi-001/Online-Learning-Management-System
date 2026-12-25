@@ -1,14 +1,21 @@
 import type { Metadata } from "next";
-import { Welcome } from "@/components/Welcome";
+import { Catalog } from "@/components/courses/Catalog";
 import { requireRole } from "@/lib/auth/account";
+import { getCatalog, getTracks } from "@/lib/courses/queries";
 
 export const metadata: Metadata = { title: "Courses" };
 
 export default async function CoursesPage() {
-  const { profile } = await requireRole(["student", "admin"], "/courses");
+  const { id, profile } = await requireRole(["student", "admin"], "/courses");
+  const [courses, tracks] = await Promise.all([getCatalog(id), getTracks()]);
+
   return (
-    <Welcome title="Courses" name={profile.name}>
-      You&apos;re signed in. Course browsing and enrollment are coming soon.
-    </Welcome>
+    <div data-wide>
+      <Catalog
+        courses={courses}
+        tracks={tracks.map(({ name }) => name)}
+        isAdmin={profile.role === "admin"}
+      />
+    </div>
   );
 }

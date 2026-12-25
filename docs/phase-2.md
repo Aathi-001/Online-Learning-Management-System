@@ -15,8 +15,8 @@ access for students and admins. For setup steps, see the
 | `/login` | Signed-out visitors | Sign-in form with Student and Admin role cards |
 | `/register` | Signed-out visitors | Student registration |
 | `/auth/callback` | Everyone | Where the link in the confirmation email lands |
-| `/courses` | Students and admins | Start page for students (a placeholder until Phase 3) |
-| `/admin` | Admins | Start page for admins (a placeholder until Phase 5) |
+| `/courses` | Students and admins | Start page for students. See [phase-3.md](phase-3.md) |
+| `/admin` | Admins | Start page for admins. See [phase-3.md](phase-3.md) |
 
 ## How it behaves
 
@@ -27,6 +27,7 @@ access for students and admins. For setup steps, see the
 - An email that already has a confirmed account gets the message "This email is
   already registered. Please sign in instead."
 - The student must open the link in the confirmation email before signing in.
+- The learning tracks come from the `tracks` table since Phase 3.
 - The learning track is saved in the Supabase user metadata, not in `profiles`.
 
 **Sign-in**
@@ -67,7 +68,7 @@ access for students and admins. For setup steps, see the
 | `src/lib/auth/actions.ts` | Sign in, register and sign out |
 | `src/lib/auth/account.ts` | Current user, profile and `requireRole` |
 | `src/lib/auth/routes.ts` | Start page for each role, and protected paths |
-| `src/lib/auth/form-options.ts` | Learning tracks and field limits |
+| `src/lib/auth/form-options.ts` | Field limits |
 | `src/lib/supabase/` | Supabase client and settings |
 | `src/proxy.ts` | Session refresh and the signed-out redirect |
 | `src/components/auth/` | Login and register layout and forms |
@@ -107,6 +108,3 @@ refusal of signed-out reads of `profiles` were checked.
 ## Open points
 
 - There is no password reset yet.
-- The sample students in LocalStorage have their own ids, which don't match
-  Supabase user ids. Phase 3 must save enrollments and progress under the
-  Supabase id.

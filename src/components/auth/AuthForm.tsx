@@ -9,11 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { register, signIn, type AuthFormState } from "@/lib/auth/actions";
-import {
-  LEARNING_TRACKS,
-  MAX_NAME_LENGTH,
-  MIN_PASSWORD_LENGTH,
-} from "@/lib/auth/form-options";
+import { MAX_NAME_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/form-options";
 import type { UserRole } from "@/types/lms";
 
 /** The emails are only examples. Signing in fails if the account has another role. */
@@ -111,7 +107,7 @@ function useFocusOnError(state: AuthFormState) {
   useEffect(() => {
     if (!state.fieldErrors) return;
     formRef.current
-      ?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')
+      ?.querySelector<HTMLElement>('[aria-invalid="true"]')
       ?.focus();
   }, [state]);
   return formRef;
@@ -235,7 +231,8 @@ export function SignInForm({ next }: { next?: string }) {
   );
 }
 
-export function RegisterForm() {
+/** `tracks` holds the names of the learning tracks to choose from. */
+export function RegisterForm({ tracks }: { tracks: string[] }) {
   const [state, formAction, pending] = useActionState(register, {});
   const formRef = useFocusOnError(state);
 
@@ -284,25 +281,34 @@ export function RegisterForm() {
         minLength={MIN_PASSWORD_LENGTH}
         error={state.fieldErrors?.password}
       />
-      <div>
-        <label htmlFor="track" className={labelClass}>
-          Learning Track
-          <RequiredMark />
-        </label>
-        <select
-          // Applies the saved choice again after React resets the form.
-          key={state.values?.track}
-          id="track"
-          name="track"
-          required
-          defaultValue={state.values?.track}
-          className={controlClass}
-        >
-          {LEARNING_TRACKS.map((track) => (
-            <option key={track}>{track}</option>
-          ))}
-        </select>
-      </div>
+      {tracks.length > 0 && (
+        <div>
+          <label htmlFor="track" className={labelClass}>
+            Learning Track
+            <RequiredMark />
+          </label>
+          <select
+            // Applies the saved choice again after React resets the form.
+            key={state.values?.track}
+            id="track"
+            name="track"
+            required
+            defaultValue={state.values?.track}
+            aria-invalid={Boolean(state.fieldErrors?.track)}
+            aria-describedby={state.fieldErrors?.track && "track-error"}
+            className={controlClass}
+          >
+            {tracks.map((track) => (
+              <option key={track}>{track}</option>
+            ))}
+          </select>
+          {state.fieldErrors?.track && (
+            <p id="track-error" className="mt-1.5 text-sm text-red-700">
+              {state.fieldErrors.track}
+            </p>
+          )}
+        </div>
+      )}
       <FormError message={state.error} />
       <SubmitButton color="teal" pending={pending}>
         {pending ? "Creating account…" : "Create Free Student Account"}

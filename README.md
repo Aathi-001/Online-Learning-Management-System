@@ -7,8 +7,7 @@ A modern web platform built with Next.js for online course management, student l
 - **Framework:** [Next.js](https://nextjs.org/) (App Router)
 - **Language:** TypeScript
 - **Styling:** [Tailwind CSS](https://tailwindcss.com/)
-- **Accounts & Roles:** [Supabase](https://supabase.com/) Auth and a `profiles` table
-- **Course Data:** LocalStorage with pre-seeded sample data
+- **Accounts, Roles & Course Data:** [Supabase](https://supabase.com/) Auth and Postgres
 - **Package Manager:** npm
 
 ## Getting Started
@@ -55,10 +54,15 @@ npm run dev
    address that isn't theirs. On the sign-in page, the selected role card must
    match the account's role.
 
-3. Before deploying, set the Site URL under Authentication > URL Configuration
+3. Run [`supabase/migrations/0002_courses.sql`](supabase/migrations/0002_courses.sql)
+   the same way. It creates the `courses`, `lessons` and `enrollments` tables.
+   Then run [`supabase/migrations/0003_tracks.sql`](supabase/migrations/0003_tracks.sql)
+   for the learning tracks.
+
+4. Before deploying, set the Site URL under Authentication > URL Configuration
    to the deployed address, so that confirmation emails link to it.
 
-4. For the branded confirmation email, paste
+5. For the branded confirmation email, paste
    [`supabase/templates/confirm-signup.html`](supabase/templates/confirm-signup.html)
    into Authentication > Email Templates > Confirm signup.
 

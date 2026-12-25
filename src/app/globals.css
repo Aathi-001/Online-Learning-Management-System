@@ -9,7 +9,8 @@
   --color-teal-brand-strong: #0a6b5a;
   --color-teal-brand-soft: #e6f4f1;
 
-  /* Shared by the page and footer. The header spans the full window. */
+  /* The page and footer. Pages with a data-wide element, and the header, use
+     1440px (see layout.tsx and SiteHeader.tsx). */
   --container-page: 75rem;
 }
 
@@ -25,4 +26,14 @@
 :where(a:any-link, button, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* Keeps the page still while a dialog is open. */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
 }

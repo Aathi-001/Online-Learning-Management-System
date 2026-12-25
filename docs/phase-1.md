@@ -59,8 +59,11 @@ rendering, so that the server and browser show the same page.
   `public/favicon.svg`.
 - Accounts moved to Supabase. Course data is still in LocalStorage.
 
+## Changed in Phase 3
+
+- Courses moved to Supabase. The sample data, the storage helpers and the
+  first-visit setup described above were removed. See [phase-3.md](phase-3.md).
+
 ## Open points
 
-- The YouTube videos have not been played or tested inside the app. Check them
-  before building the Phase 4 player.
-- The "Layouts with Flexbox" and "Layouts with CSS Grid" lessons have no PDF.
+None. The earlier points were about the sample data.
