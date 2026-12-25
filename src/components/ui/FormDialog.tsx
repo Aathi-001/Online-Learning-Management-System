@@ -13,6 +13,7 @@ import {
 } from "react";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Modal } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
 import { buttonClass, controlClass } from "@/components/ui/styles";
 import type { ActionResult } from "@/lib/courses/types";
 
@@ -189,11 +190,15 @@ export function SelectField({
   label,
   hint,
   ...select
-}: FieldProps & ComponentProps<"select">) {
+}: FieldProps &
+  Pick<
+    ComponentProps<typeof Select>,
+    "options" | "defaultValue" | "placeholder" | "required"
+  >) {
   const control = useControlProps({ name, label, hint });
   return (
     <FieldFrame {...{ name, label, hint }} required={select.required}>
-      <select {...control} {...select} className={`${controlClass} h-11`} />
+      <Select {...control} {...select} />
     </FieldFrame>
   );
 }

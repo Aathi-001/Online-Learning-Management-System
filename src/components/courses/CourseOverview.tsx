@@ -5,11 +5,11 @@ import type { CourseWithLessons } from "@/lib/courses/types";
 /** What a student sees before enrolling: the lesson titles, without the links. */
 export function CourseOverview({ course }: { course: CourseWithLessons }) {
   return (
-    <div className={`${cardClass} mx-auto max-w-3xl p-5 sm:p-8`}>
+    <div className={`${cardClass} mx-auto mt-4 max-w-3xl p-5 sm:p-8`}>
       <p className="text-sm font-medium [overflow-wrap:anywhere] text-accent-strong">
         {course.track}
       </p>
-      <h1 className="mt-1 text-3xl font-bold tracking-tight [overflow-wrap:anywhere] text-slate-900">
+      <h1 className="mt-1 text-xl font-bold tracking-tight capitalize [overflow-wrap:anywhere] text-slate-900 sm:text-2xl">
         {course.title}
       </h1>
       {course.description && (

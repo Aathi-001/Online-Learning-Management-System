@@ -6,10 +6,10 @@ import { StatCards } from "@/components/admin/StatCards";
 import { StudentMonitor } from "@/components/admin/StudentMonitor";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireRole } from "@/lib/auth/account";
+import { adminStats } from "@/lib/courses/progress";
 import {
   getAdminCourses,
-  getAdminStats,
-  getStudentProgress,
+  getStudents,
   getTracks,
 } from "@/lib/courses/queries";
 
@@ -18,6 +18,12 @@ export const metadata: Metadata = { title: "Admin dashboard" };
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const showStudents = (await searchParams).tab === "students";
   await requireRole(["admin"], showStudents ? "/admin?tab=students" : "/admin");
+
+  const [students, courses, tracks] = await Promise.all([
+    getStudents(),
+    getAdminCourses(),
+    getTracks(),
+  ]);
 
   return (
     <div data-wide>
@@ -28,28 +34,15 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       >
         <AdminTabs current={showStudents ? "students" : "courses"} />
       </PageHeader>
-      {showStudents ? <StudentsTab /> : <CoursesTab />}
+      <StatCards stats={adminStats(students, courses)} />
+      {showStudents ? (
+        <StudentMonitor
+          students={students}
+          tracks={tracks.map(({ name }) => name)}
+        />
+      ) : (
+        <CourseManager courses={courses} tracks={tracks} />
+      )}
     </div>
-  );
-}
-
-async function CoursesTab() {
-  const [stats, courses, tracks] = await Promise.all([
-    getAdminStats(),
-    getAdminCourses(),
-    getTracks(),
-  ]);
-  return (
-    <>
-      <StatCards stats={stats} />
-      <CourseManager courses={courses} tracks={tracks} />
-    </>
-  );
-}
-
-async function StudentsTab() {
-  const [rows, tracks] = await Promise.all([getStudentProgress(), getTracks()]);
-  return (
-    <StudentMonitor rows={rows} tracks={tracks.map(({ name }) => name)} />
   );
 }

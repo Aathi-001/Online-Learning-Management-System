@@ -1,69 +1,57 @@
 "use client";
 
 import Link from "next/link";
-import { useOptimistic, useState, useTransition } from "react";
+import {
+  useOptimistic,
+  useState,
+  useTransition,
+  type MouseEvent,
+} from "react";
+import { QuestionFields } from "@/components/admin/QuestionFields";
 import { QuizManager } from "@/components/admin/QuizManager";
 import { StatusBadge } from "@/components/courses/StatusBadge";
+import { ActionMenu } from "@/components/ui/ActionMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { FormDialog, TextAreaField, TextField } from "@/components/ui/FormDialog";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClass, cardClass } from "@/components/ui/styles";
-import { deleteLesson, reorderLessons, saveLesson } from "@/lib/courses/actions";
+import { runAction } from "@/components/ui/toast";
+import {
+  createLesson,
+  deleteLesson,
+  reorderLessons,
+  updateLesson,
+} from "@/lib/courses/actions";
 import type {
+  ActionResult,
   AdminQuizQuestion,
   CourseWithLessons,
   Lesson,
   LessonInput,
+  QuizInput,
 } from "@/lib/courses/types";
 import {
+  checkLesson,
   MAX_DESCRIPTION_LENGTH,
   MAX_TITLE_LENGTH,
 } from "@/lib/courses/validation";
 
-type OpenDialog =
-  | { type: "add" }
-  | { type: "edit" | "delete" | "quiz"; lesson: Lesson }
-  | null;
-
-function MoveButton({
-  direction,
-  lesson,
-  disabled,
-  onClick,
-}: {
-  direction: "up" | "down";
-  lesson: Lesson;
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={`Move ${lesson.title} ${direction}`}
-      // Not `disabled`, which would drop the keyboard focus after each move.
-      aria-disabled={disabled}
-      onClick={disabled ? undefined : onClick}
-      className="flex size-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-white"
-    >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 16 16"
-        className={`size-4 ${direction === "down" ? "rotate-180" : ""}`}
-      >
-        <path
-          d="M8 13V3M3.500 7.500 8 3l4.500 4.500"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.750"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </button>
-  );
+/** What was typed for a new lesson. Nothing is saved until both steps are done. */
+interface Draft {
+  lesson?: LessonInput;
+  question?: QuizInput;
 }
+
+type OpenDialog =
+  /** The two steps of a new lesson: its details, then its first question. */
+  | { type: "add"; draft: Draft }
+  | { type: "addQuiz"; draft: Draft & { lesson: LessonInput } }
+  | { type: "edit" | "delete"; lesson: Lesson }
+  /** Names a lesson that may only appear in the list a moment later. */
+  | { type: "quiz"; lessonId: string }
+  | null;
 
 function ContentTag({ label, present }: { label: string; present: boolean }) {
   return (
@@ -92,8 +80,14 @@ export function LessonManager({ course, questions }: LessonManagerProps) {
   // Shows the new order at once, and goes back to the saved one on failure.
   const [lessons, setLessons] = useOptimistic(course.lessons);
   const edited = dialog?.type === "edit" ? dialog.lesson : null;
+  const defaults = edited ?? (dialog?.type === "add" ? dialog.draft.lesson : null);
   const deleted = dialog?.type === "delete" ? dialog.lesson : null;
-  const quizLesson = dialog?.type === "quiz" ? dialog.lesson : null;
+  const newLesson = dialog?.type === "add" ? dialog.draft : null;
+  const newQuiz = dialog?.type === "addQuiz" ? dialog.draft : null;
+  const quizLesson =
+    (dialog?.type === "quiz" &&
+      lessons.find(({ id }) => id === dialog.lessonId)) ||
+    null;
 
   function questionsOf(lesson: Lesson | null) {
     return questions.filter(({ lessonId }) => lessonId === lesson?.id);
@@ -104,6 +98,49 @@ export function LessonManager({ course, questions }: LessonManagerProps) {
     return count > 0 ? `Quiz: ${count}` : "Quiz";
   }
 
+  /** Closes one dialog, unless its form has just opened the next one. */
+  function closeDialog(...types: NonNullable<OpenDialog>["type"][]) {
+    setDialog((current) =>
+      current && types.includes(current.type) ? null : current,
+    );
+  }
+
+  async function submitLesson(
+    input: LessonInput,
+  ): Promise<ActionResult<keyof LessonInput>> {
+    if (edited) {
+      return runAction(
+        () => updateLesson(course.id, edited.id, input),
+        "Lesson updated.",
+      );
+    }
+    const { fieldErrors } = checkLesson(input);
+    if (fieldErrors) return { ok: false, fieldErrors };
+    setDialog({ type: "addQuiz", draft: { ...newLesson, lesson: input } });
+    return { ok: true };
+  }
+
+  async function submitNewQuiz(
+    question: QuizInput,
+  ): Promise<ActionResult<keyof QuizInput>> {
+    if (!newQuiz) return { ok: false };
+    const result = await runAction(
+      () => createLesson(course.id, newQuiz.lesson, question),
+      "Lesson created with its first quiz question.",
+    );
+    // Shows the saved question, and offers to add more.
+    if (result.ok) setDialog({ type: "quiz", lessonId: result.id });
+    return result;
+  }
+
+  /** Goes back to the lesson details without losing what was typed. */
+  function backToDetails(event: MouseEvent<HTMLButtonElement>) {
+    const form = event.currentTarget.form;
+    if (!form || !newQuiz) return;
+    const question = Object.fromEntries(new FormData(form)) as QuizInput;
+    setDialog({ type: "add", draft: { ...newQuiz, question } });
+  }
+
   function move(index: number, offset: -1 | 1) {
     const reordered = [...lessons];
     const [lesson] = reordered.splice(index, 1);
@@ -112,9 +149,13 @@ export function LessonManager({ course, questions }: LessonManagerProps) {
     setError(undefined);
     startTransition(async () => {
       setLessons(reordered);
-      const result = await reorderLessons(
-        course.id,
-        reordered.map(({ id }) => id),
+      const result = await runAction(
+        () =>
+          reorderLessons(
+            course.id,
+            reordered.map(({ id }) => id),
+          ),
+        "Lesson order updated.",
       );
       if (!result.ok) setError(result.error);
     });
@@ -123,7 +164,7 @@ export function LessonManager({ course, questions }: LessonManagerProps) {
   const addButton = (
     <button
       type="button"
-      onClick={() => setDialog({ type: "add" })}
+      onClick={() => setDialog({ type: "add", draft: {} })}
       className={buttonClass.teal}
     >
       <span aria-hidden="true" className="text-lg leading-none">
@@ -136,7 +177,7 @@ export function LessonManager({ course, questions }: LessonManagerProps) {
   return (
     <>
       <PageHeader
-        title={course.title}
+        title={<span className="capitalize">{course.title}</span>}
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {course.track}
@@ -167,16 +208,16 @@ export function LessonManager({ course, questions }: LessonManagerProps) {
         </div>
         {lessons.length === 0 ? (
           <EmptyState title="No lessons yet">
-            Add a lesson with a video link, a PDF link, or both.
+            Add a lesson with a video link, a PDF link, or both, and a quiz.
           </EmptyState>
         ) : (
           <ol className="divide-y divide-slate-200">
             {lessons.map((lesson, index) => (
               <li
                 key={lesson.id}
-                className="flex flex-wrap items-center gap-x-6 gap-y-4 p-5 sm:px-7"
+                className="flex items-start gap-3 p-5 sm:items-center sm:px-7"
               >
-                <div className="flex min-w-0 flex-1 basis-72 gap-4">
+                <div className="flex min-w-0 flex-1 gap-4">
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold text-slate-600">
                     {index + 1}
                   </span>
@@ -198,44 +239,40 @@ export function LessonManager({ course, questions }: LessonManagerProps) {
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <MoveButton
-                    direction="up"
-                    lesson={lesson}
-                    disabled={pending || index === 0}
-                    onClick={() => move(index, -1)}
-                  />
-                  <MoveButton
-                    direction="down"
-                    lesson={lesson}
-                    disabled={pending || index === lessons.length - 1}
-                    onClick={() => move(index, 1)}
-                  />
-                  <button
-                    type="button"
-                    aria-label={`Manage quiz of ${lesson.title}`}
-                    onClick={() => setDialog({ type: "quiz", lesson })}
-                    className={buttonClass.smallTeal}
-                  >
-                    Manage Quiz
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Edit ${lesson.title}`}
-                    onClick={() => setDialog({ type: "edit", lesson })}
-                    className={buttonClass.smallBlue}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${lesson.title}`}
-                    onClick={() => setDialog({ type: "delete", lesson })}
-                    className={buttonClass.smallRed}
-                  >
-                    Delete
-                  </button>
-                </div>
+                <ActionMenu
+                  label={`Actions for ${lesson.title}`}
+                  items={[
+                    {
+                      label: "Manage Quiz",
+                      icon: "quiz",
+                      onSelect: () =>
+                        setDialog({ type: "quiz", lessonId: lesson.id }),
+                    },
+                    {
+                      label: "Edit",
+                      icon: "edit",
+                      onSelect: () => setDialog({ type: "edit", lesson }),
+                    },
+                    {
+                      label: "Move Up",
+                      icon: "up",
+                      disabled: pending || index === 0,
+                      onSelect: () => move(index, -1),
+                    },
+                    {
+                      label: "Move Down",
+                      icon: "down",
+                      disabled: pending || index === lessons.length - 1,
+                      onSelect: () => move(index, 1),
+                    },
+                    {
+                      label: "Delete",
+                      icon: "delete",
+                      danger: true,
+                      onSelect: () => setDialog({ type: "delete", lesson }),
+                    },
+                  ]}
+                />
               </li>
             ))}
           </ol>
@@ -243,11 +280,11 @@ export function LessonManager({ course, questions }: LessonManagerProps) {
       </section>
 
       <FormDialog<keyof LessonInput>
-        open={dialog?.type === "add" || edited !== null}
-        title={edited ? "Edit lesson" : "Add lesson"}
-        submitLabel={edited ? "Save changes" : "Add lesson"}
-        onSubmit={(input) => saveLesson(course.id, edited?.id ?? null, input)}
-        onClose={() => setDialog(null)}
+        open={newLesson !== null || edited !== null}
+        title={edited ? "Edit lesson" : "Add lesson: details"}
+        submitLabel={edited ? "Save changes" : "Next: Add quiz"}
+        onSubmit={submitLesson}
+        onClose={() => closeDialog("add", "edit")}
       >
         <TextField
           name="title"
@@ -255,7 +292,7 @@ export function LessonManager({ course, questions }: LessonManagerProps) {
           required
           data-autofocus
           maxLength={MAX_TITLE_LENGTH}
-          defaultValue={edited?.title}
+          defaultValue={defaults?.title}
         />
         <TextField
           name="videoUrl"
@@ -264,7 +301,7 @@ export function LessonManager({ course, questions }: LessonManagerProps) {
           inputMode="url"
           autoComplete="off"
           placeholder="https://www.youtube.com/watch?v="
-          defaultValue={edited?.videoUrl ?? ""}
+          defaultValue={defaults?.videoUrl ?? ""}
         />
         <TextField
           name="pdfUrl"
@@ -272,21 +309,48 @@ export function LessonManager({ course, questions }: LessonManagerProps) {
           inputMode="url"
           autoComplete="off"
           placeholder="https://"
-          defaultValue={edited?.pdfUrl ?? ""}
+          defaultValue={defaults?.pdfUrl ?? ""}
         />
         <TextField
           name="duration"
           label="Duration"
           hint="Minutes and seconds, like 12:30."
           autoComplete="off"
-          defaultValue={edited?.duration ?? ""}
+          defaultValue={defaults?.duration ?? ""}
         />
         <TextAreaField
           name="description"
           label="Description"
           maxLength={MAX_DESCRIPTION_LENGTH}
-          defaultValue={edited?.description}
+          defaultValue={defaults?.description}
         />
+      </FormDialog>
+
+      <FormDialog<keyof QuizInput>
+        open={newQuiz !== null}
+        title="Add lesson: quiz"
+        submitLabel="Save lesson"
+        onSubmit={submitNewQuiz}
+        onClose={() => closeDialog("addQuiz")}
+        extraAction={
+          <button
+            type="button"
+            onClick={backToDetails}
+            className={buttonClass.outline}
+          >
+            Back
+          </button>
+        }
+      >
+        <p className="text-sm leading-6 text-slate-500">
+          Every new lesson needs a quiz.{" "}
+          <strong className="font-semibold [overflow-wrap:anywhere] text-slate-900">
+            {newQuiz?.lesson.title}
+          </strong>{" "}
+          is saved together with this first question. You can add more questions
+          after that.
+        </p>
+        <QuestionFields defaults={newQuiz?.question} />
       </FormDialog>
 
       <QuizManager
@@ -299,7 +363,9 @@ export function LessonManager({ course, questions }: LessonManagerProps) {
         open={deleted !== null}
         title="Delete this lesson?"
         confirmLabel="Delete lesson"
-        onConfirm={() => deleteLesson(deleted?.id ?? "")}
+        onConfirm={() =>
+          runAction(() => deleteLesson(deleted?.id ?? ""), "Lesson deleted.")
+        }
         onClose={() => setDialog(null)}
       >
         <strong className="text-slate-900">{deleted?.title}</strong>, its quiz

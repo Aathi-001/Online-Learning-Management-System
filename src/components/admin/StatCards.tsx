@@ -1,34 +1,37 @@
 import { StatGrid } from "@/components/ui/StatGrid";
+import { formatPercent, PASS_MARK } from "@/lib/courses/progress";
 import type { AdminStats } from "@/lib/courses/types";
 
 export function StatCards({ stats }: { stats: AdminStats }) {
+  const { students, activeTracks, progress, quizScore, published, drafts } =
+    stats;
   return (
     <StatGrid
       stats={[
         {
-          label: "Total Courses",
-          value: (stats.published + stats.drafts).toLocaleString("en-US"),
+          label: "Total Students",
+          value: students.toLocaleString("en-US"),
           color: "text-slate-900",
-          note: `${stats.published} Published · ${stats.drafts} Draft`,
+          note: `Across ${activeTracks} active ${activeTracks === 1 ? "track" : "tracks"}`,
           noteColor: "text-teal-brand-strong",
         },
         {
-          label: "Total Lessons",
-          value: stats.lessons.toLocaleString("en-US"),
+          label: "Avg. Progress",
+          value: formatPercent(progress),
           color: "text-accent",
-          note: "Videos & PDF notes",
+          note: "Overall completion",
         },
         {
-          label: "Enrollments",
-          value: stats.enrollments.toLocaleString("en-US"),
+          label: "Avg. Quiz Score",
+          value: formatPercent(quizScore),
           color: "text-teal-brand",
-          note: "Across all tracks",
+          note: `Pass mark: ${PASS_MARK}%`,
         },
         {
-          label: "Active Students",
-          value: stats.students.toLocaleString("en-US"),
+          label: "Courses Published",
+          value: published.toLocaleString("en-US"),
           color: "text-slate-900",
-          note: "Registered accounts",
+          note: `${drafts} ${drafts === 1 ? "Draft" : "Drafts"} pending`,
         },
       ]}
     />

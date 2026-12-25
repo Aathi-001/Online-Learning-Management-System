@@ -4,6 +4,7 @@ import { useRef, useState, useTransition, type FormEvent } from "react";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Modal } from "@/components/ui/Modal";
 import { buttonClass, controlClass } from "@/components/ui/styles";
+import { runAction } from "@/components/ui/toast";
 import { addTrack, deleteTrack } from "@/lib/courses/actions";
 import type { ActionResult, AdminCourse, Track } from "@/lib/courses/types";
 import { MAX_TRACK_LENGTH } from "@/lib/courses/validation";
@@ -33,10 +34,14 @@ export function TrackManager({
     onClose();
   }
 
-  function run(action: () => Promise<ActionResult>, onSuccess?: () => void) {
+  function run(
+    action: () => Promise<ActionResult>,
+    successMessage: string,
+    onSuccess?: () => void,
+  ) {
     setError(undefined);
     startTransition(async () => {
-      const result = await action();
+      const result = await runAction(action, successMessage);
       if (result.ok) onSuccess?.();
       else setError(result.error);
       // A deleted track takes its focused button with it.
@@ -48,6 +53,7 @@ export function TrackManager({
     event.preventDefault();
     run(
       () => addTrack(name),
+      "Track added.",
       () => setName(""),
     );
   }
@@ -55,8 +61,8 @@ export function TrackManager({
   return (
     <Modal open={open} title="Manage tracks" onClose={close}>
       <p className="mt-1 text-sm leading-6 text-slate-500">
-        Students choose a track when they register, and can filter courses by
-        track.
+        Students choose a track when they register, and see only the courses of
+        that track.
       </p>
       <form onSubmit={add} className="mt-5 flex flex-wrap gap-3">
         <input
@@ -105,7 +111,9 @@ export function TrackManager({
                     type="button"
                     aria-label={`Delete ${track.name}`}
                     disabled={pending}
-                    onClick={() => run(() => deleteTrack(track.id))}
+                    onClick={() =>
+                      run(() => deleteTrack(track.id), "Track deleted.")
+                    }
                     className={`shrink-0 ${buttonClass.smallRed}`}
                   >
                     Delete
@@ -118,7 +126,8 @@ export function TrackManager({
       )}
       <p className="mt-3 text-sm leading-6 text-slate-500">
         To delete a track that is in use, first move its courses to another
-        track.
+        track. Students registered with a deleted track no longer see any
+        courses.
       </p>
     </Modal>
   );

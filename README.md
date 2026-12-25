@@ -59,7 +59,13 @@ npm run dev
    Then run [`supabase/migrations/0003_tracks.sql`](supabase/migrations/0003_tracks.sql)
    for the learning tracks, and
    [`supabase/migrations/0004_quizzes_progress.sql`](supabase/migrations/0004_quizzes_progress.sql)
-   for quizzes and student progress.
+   for quizzes and student progress, and
+   [`supabase/migrations/0005_track_only_courses.sql`](supabase/migrations/0005_track_only_courses.sql),
+   which limits students to the courses of their registered track, and
+   [`supabase/migrations/0007_create_lesson_with_quiz.sql`](supabase/migrations/0007_create_lesson_with_quiz.sql),
+   which saves a new lesson together with its first quiz question, and
+   [`supabase/migrations/0008_hide_quiz_answers.sql`](supabase/migrations/0008_hide_quiz_answers.sql),
+   which keeps the right answers from students. There is no 0006.
 
 4. Before deploying, set the Site URL under Authentication > URL Configuration
    to the deployed address, so that confirmation emails link to it.
@@ -70,7 +76,8 @@ npm run dev
 
 ### Roles
 
-- **Student:** lands on `/courses`. New accounts are students by default.
+- **Student:** lands on `/courses` and sees only the courses of their registered
+  track. New accounts are students by default.
 - **Admin:** lands on `/admin`, and can also open `/courses`.
 
 ### Other scripts

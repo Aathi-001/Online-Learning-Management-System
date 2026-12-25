@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { CourseOverview } from "@/components/courses/CourseOverview";
 import { LessonPlayer } from "@/components/courses/LessonPlayer";
-import { BackLink } from "@/components/ui/BackLink";
+import { BackButton } from "@/components/ui/BackButton";
 import { requireRole } from "@/lib/auth/account";
 import {
   getCourse,
   getLessonStatuses,
   getQuiz,
+  getRegisteredTrack,
   isEnrolled,
 } from "@/lib/courses/queries";
 
@@ -26,10 +27,14 @@ export default async function CoursePage({
   if (!course) notFound();
 
   const isAdmin = account.profile.role === "admin";
+  // The database refuses these too, once 0005_track_only_courses.sql has run.
+  if (!isAdmin && course.track !== (await getRegisteredTrack(account.id))) {
+    notFound();
+  }
   if (!isAdmin && !(await isEnrolled(account.id, id))) {
     return (
       <div data-wide>
-        <BackLink href="/courses">Back to Courses</BackLink>
+        <BackButton href="/courses" label="Back to Courses" />
         <CourseOverview course={course} />
       </div>
     );
@@ -60,14 +65,13 @@ export default async function CoursePage({
 
   return (
     <div data-wide>
-      <div className="flex flex-wrap items-center justify-between gap-x-4">
-        {isAdmin ? (
-          <BackLink href={`/admin/courses/${id}`}>Back to lessons</BackLink>
-        ) : (
-          <BackLink href="/courses">Back to Courses</BackLink>
-        )}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <BackButton
+          href={isAdmin ? `/admin/courses/${id}` : "/courses"}
+          label={isAdmin ? "Back to lessons" : "Back to Courses"}
+        />
         <p
-          className={`mb-4 rounded-full px-3.5 py-1.5 text-sm font-semibold ${
+          className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${
             isAdmin
               ? "bg-accent-soft text-accent-strong"
               : "bg-teal-brand-soft text-teal-brand-strong"
@@ -78,13 +82,15 @@ export default async function CoursePage({
             : `Course Progress: ${completedCount} / ${lessons.length} completed`}
         </p>
       </div>
-      <LessonPlayer
-        course={course}
-        statuses={statuses}
-        index={index}
-        quiz={quiz}
-        isPreview={isAdmin}
-      />
+      <div className="mt-4">
+        <LessonPlayer
+          course={course}
+          statuses={statuses}
+          index={index}
+          quiz={quiz}
+          isPreview={isAdmin}
+        />
+      </div>
     </div>
   );
 }

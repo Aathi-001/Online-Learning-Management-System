@@ -14,7 +14,7 @@ lessons, and students browse, enroll and watch lessons.
 | --- | --- | --- |
 | `/admin` | Admins | Statistics and the course table. Phase 4 added a Students tab |
 | `/admin/courses/[id]` | Admins | Lesson manager for one course |
-| `/courses` | Students and admins | Course catalog with track filters |
+| `/courses` | Students and admins | Course catalog. Since [Phase 5](phase-5.md), students see only their registered track |
 | `/courses/[id]` | Students and admins | Lesson player, or the enroll page for students who aren't enrolled |
 
 ## Database
@@ -45,6 +45,8 @@ Both are safe to run again and keep existing data.
 | Tracks | Read and change all | Read all |
 | Enrollments | Read all | Read their own, and enroll themselves in published courses |
 
+- Since [Phase 5](phase-5.md), all student access is also limited to courses of
+  their registered track.
 - **Unpublishing** hides a course from new students. Students who are already
   enrolled keep it and its lessons.
 - Admins can preview courses but not enroll, so they don't affect the
@@ -64,16 +66,17 @@ Both are safe to run again and keep existing data.
 
 ## Admin panel
 
-- The statistics come from Supabase: total, published and draft courses,
-  lessons, enrollments, and students in `profiles`. "Active Students" counts
-  every student account, not recent activity.
+- The statistics come from Supabase. [Phase 5](phase-5.md#admin-dashboard-for-many-students)
+  changed the cards.
 - They load again after every change, every 30 seconds, and when the admin comes
   back to the tab.
-- The course table has a search (title and track), a status filter, and Manage
-  Lessons, Edit, and Publish or Unpublish buttons. Deleting a course is inside
-  the Edit dialog and asks for confirmation.
+- The course table has a search (title and track), and track and status filters.
+  The ⋮ menu of each row has Manage Lessons, Edit, Publish or Unpublish, and
+  Delete, which asks for confirmation.
 - Every course has a track from the `tracks` table.
-- The lesson manager adds, edits, deletes and reorders lessons.
+- The lesson manager adds, edits, deletes and reorders lessons. Everything except
+  adding is in the ⋮ menu of the lesson. A new lesson needs a quiz question
+  (since [Phase 4](phase-4.md#admin-panel)).
 
 ### Learning tracks
 
@@ -88,35 +91,35 @@ Developer Tools. Tracks already typed into courses are added too.
 - A track that a course uses can't be deleted. The dialog shows how many courses
   use it, and the database refuses it too. Move those courses first.
 - Deleting a track clears it from the profiles of students who registered with it
-  (since Phase 4). Their choice stays in their Supabase user metadata.
+  (since Phase 4). They then see no courses (since Phase 5). Their choice stays in their Supabase user metadata.
 - If a track is deleted while someone is registering with it, they are asked to
   choose another one.
 - With no tracks at all, registration works without the track field.
 
 ## Student panel
 
-- The catalog shows published courses, plus unpublished ones that the student is
+- The catalog shows the published courses of the student's track, plus unpublished ones that the student is
   enrolled in. The button is Enroll Now or Continue Learning.
 - Continue Learning opens the first lesson that isn't completed (since
   [Phase 4](phase-4.md)).
-- The player shows the lesson list, the video, the description and an Open PDF
-  Notes button. The PDF opens in a new tab, where it can be downloaded.
+- The catalog has one column on phones, two from 640px and four from 1024px.
+- The player shows the lesson list, the title and description, and only the
+  materials the lesson has: the video, a PDF Notes card, or both. A lesson with
+  neither shows just its text and quiz. The PDF opens in a new tab, where it can
+  be downloaded.
 - Supported videos: YouTube links of any form, and links to `.mp4`, `.m4v`,
   `.webm`, `.ogv` or `.mov` files. Other links get an Open video button.
 
 ## Design and responsive layout
 
-- The admin header has only the logo, email, role badge and Sign out. The logo
-  leads back to the admin panel. The tabs from the prototype were removed.
-- The student header also has a Courses link. It is hidden on phones, where the
-  logo leads to the same page.
-- The role badge reads Admin View or Student View, with the colors from the
-  design.
+- The header has only the logo and the profile menu (since
+  [Phase 5](phase-5.md)). The logo leads to the admin panel or the catalog. The
+  tabs from the prototype were removed.
 - Phase 3 pages use the same 1440px width as the header. The login and register
   pages keep their width.
 - Below 1024px, the player shows the video first and the lesson list last.
-- On small screens, the course table and the track filters scroll sideways inside
-  their own area. The page itself never does.
+- On small screens, the track filters scroll sideways inside their own area. The
+  page itself never does.
 - There are empty states for no courses, no search results and no lessons, and
   pages for "not found" and loading errors.
 
@@ -131,7 +134,6 @@ Developer Tools. Tracks already typed into courses are added too.
 | `src/components/admin/` | Statistics, course table, track manager and lesson manager |
 | `src/components/courses/` | Catalog, lesson player and enroll page |
 | `src/components/ui/` | Dialogs, form fields, buttons and empty states |
-| `src/components/layout/StudentNav.tsx` | The Courses link for students |
 
 Removed, because the app no longer uses sample data: `src/lib/seedData.ts`,
 `src/lib/storage.ts`, `src/components/StorageInitializer.tsx` and

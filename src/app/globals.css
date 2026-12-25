@@ -5,6 +5,10 @@
   --color-accent: #198ad2;
   --color-accent-strong: #106499;
   --color-accent-soft: #e8f4fb;
+  /* The option under the pointer in a dropdown. */
+  --color-highlight: #ebf6fc;
+  /* Behind a course without an image. */
+  --color-cover-soft: #ebf6fc;
   --color-teal-brand: #0e8f78;
   --color-teal-brand-strong: #0a6b5a;
   --color-teal-brand-soft: #e6f4f1;
@@ -21,11 +25,43 @@
 /* The app is light mode only, whatever the system preference. */
 :root {
   color-scheme: light;
+  /* Keeps focused and linked elements clear of the sticky header. */
+  scroll-padding-top: 5.5rem;
 }
 
-:where(a:any-link, button, input, select, textarea, summary):focus-visible {
+@layer base {
+  :where(
+      a:any-link,
+      button,
+      summary,
+      [role="button"],
+      [role="option"],
+      [role="tab"],
+      input:is([type="checkbox"], [type="radio"], [type="submit"]),
+      label:has(input:is([type="checkbox"], [type="radio"]))
+    ),
+  ::-webkit-search-cancel-button {
+    cursor: pointer;
+  }
+
+  /* Not every :disabled element: a disabled fieldset also holds plain text. */
+  :is(button, input, textarea):disabled,
+  [aria-disabled="true"],
+  label:has(input:disabled) {
+    cursor: not-allowed;
+  }
+}
+
+:where(a:any-link, button:not([role="combobox"]), summary, input:is([type="checkbox"], [type="radio"])):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* Fields and dropdowns (Select.tsx) show focus with their own border, also when
+   they have an error. */
+:is(input:not([type="checkbox"], [type="radio"]), [role="combobox"], textarea):focus {
+  border-color: var(--color-accent);
+  outline: none;
 }
 
 /* Keeps the page still while a dialog is open. */

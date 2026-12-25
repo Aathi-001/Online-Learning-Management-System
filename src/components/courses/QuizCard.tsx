@@ -10,6 +10,7 @@ import {
 } from "react";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { buttonClass, cardClass } from "@/components/ui/styles";
+import { showToast } from "@/components/ui/toast";
 import { submitQuiz } from "@/lib/courses/actions";
 import { PASS_MARK } from "@/lib/courses/progress";
 import type { QuizQuestion, QuizResult } from "@/lib/courses/types";
@@ -51,6 +52,11 @@ export function QuizCard({
     if (graded) resultRef.current?.focus();
   }, [graded]);
 
+  function fail(message = "Something went wrong. Please try again.") {
+    setError(message);
+    showToast("error", message);
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -59,9 +65,17 @@ export function QuizCard({
     );
     setError(undefined);
     startTransition(async () => {
-      const response = await submitQuiz(lessonId, chosen);
-      if (response.error !== undefined) setError(response.error);
-      else setGraded({ questions, chosen, result: response.result });
+      try {
+        const response = await submitQuiz(lessonId, chosen);
+        if (response.ok) {
+          setGraded({ questions, chosen, result: response.result });
+        } else fail(response.error);
+      } catch (cause) {
+        console.error("Submitting the quiz failed:", cause);
+        fail(
+          "The server couldn't be reached. Check your connection and try again.",
+        );
+      }
     });
   }
 
@@ -116,9 +130,10 @@ export function QuizCard({
               question={question}
               number={index + 1}
               chosen={graded?.chosen[question.id]}
-              answer={graded?.result.answers.find(
-                ({ id }) => id === question.id,
-              )}
+              correct={
+                graded?.result.answers.find(({ id }) => id === question.id)
+                  ?.correct
+              }
               disabled={isPreview || pending || graded !== null}
             />
           ))}
@@ -132,7 +147,8 @@ export function QuizCard({
           </p>
         ) : (
           !graded && (
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap justify-end gap-3">
+              {completed && nextLink}
               <button
                 type="submit"
                 disabled={pending}
@@ -140,7 +156,6 @@ export function QuizCard({
               >
                 {pending ? "Checking…" : "Submit Answers"}
               </button>
-              {completed && nextLink}
             </div>
           )
         )}
@@ -171,15 +186,19 @@ function ResultBanner({
       <p
         className={`text-lg font-bold ${passed ? "text-teal-brand-strong" : "text-amber-800"}`}
       >
-        {passed ? "Quiz passed" : "Not passed yet"} ·{" "}
-        {Math.round((score / total) * 100)}%
+        {passed ? "Passed" : "Failed"} · {Math.round((score / total) * 100)}%
       </p>
       <p className="mt-1 text-sm leading-6 text-slate-700">
         {score} of {total} correct.{" "}
         {passed
           ? "This lesson is complete."
-          : `You need ${PASS_MARK}% to complete this lesson. Read the explanations below and try again.`}
+          : `You need ${PASS_MARK}% to complete this lesson.`}
       </p>
+      {score < total && (
+        <p className="mt-1 text-sm leading-6 font-semibold text-slate-900">
+          Please review the lesson and try the quiz again.
+        </p>
+      )}
       <div className="mt-4 flex flex-wrap gap-3">{children}</div>
     </div>
   );
@@ -188,9 +207,9 @@ function ResultBanner({
 interface QuestionProps {
   question: QuizQuestion;
   number: number;
-  /** The submitted option. Only set, like `answer`, after grading. */
+  /** The submitted option. Only set, like `correct`, after grading. */
   chosen?: number;
-  answer?: QuizResult["answers"][number];
+  correct?: boolean;
   disabled: boolean;
 }
 
@@ -198,10 +217,10 @@ function Question({
   question: { id, question, options },
   number,
   chosen,
-  answer,
+  correct,
   disabled,
 }: QuestionProps) {
-  const isRight = answer && chosen === answer.correctIndex;
+  const graded = correct !== undefined;
 
   return (
     <li>
@@ -210,56 +229,45 @@ function Question({
           {number}. {question}
         </legend>
         <div className="mt-3 space-y-2.5">
-          {options.map((option, index) => {
-            const correct = index === answer?.correctIndex;
-            const wrong = answer && !correct && index === chosen;
-            return (
-              <label
-                key={index}
-                className={`flex min-h-12 items-center gap-3 rounded-xl border px-4 py-3 text-sm ${
-                  correct
-                    ? "border-teal-brand bg-teal-brand-soft font-medium text-teal-brand-strong"
-                    : wrong
-                      ? "border-red-300 bg-red-50 text-red-800"
-                      : answer
-                        ? "border-slate-200 text-slate-500"
-                        : "border-slate-200 has-checked:border-accent has-checked:bg-accent-soft has-enabled:cursor-pointer has-enabled:hover:border-accent"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name={id}
-                  value={index}
-                  required
-                  defaultChecked={index === chosen}
-                  className="size-4 shrink-0 accent-accent"
-                />
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  {option}
-                </span>
-                {(correct || wrong) && (
-                  <span className="shrink-0 text-xs font-semibold">
-                    {correct ? "Correct ✓" : "Your answer ✗"}
-                  </span>
-                )}
-              </label>
-            );
-          })}
+          {options.map((option, index) => (
+            <label
+              key={index}
+              className={`flex min-h-12 items-center gap-3 rounded-xl border px-4 py-3 text-sm ${
+                !graded
+                  ? "border-slate-200 has-checked:border-accent has-checked:bg-accent-soft has-enabled:hover:border-accent"
+                  : index !== chosen
+                    ? "border-slate-200 text-slate-500"
+                    : correct
+                      ? "border-teal-brand bg-teal-brand-soft text-teal-brand-strong"
+                      : "border-red-300 bg-red-50 text-red-800"
+              }`}
+            >
+              <input
+                type="radio"
+                name={id}
+                value={index}
+                required
+                defaultChecked={index === chosen}
+                className="size-4 shrink-0 accent-accent"
+              />
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {option}
+              </span>
+            </label>
+          ))}
         </div>
       </fieldset>
-      {answer && (
-        <div className="mt-3 rounded-xl bg-slate-50 px-4 py-3 text-sm leading-6">
-          <p
-            className={`font-semibold ${isRight ? "text-teal-brand-strong" : "text-red-800"}`}
-          >
-            {isRight ? "You got this right." : "Your answer was wrong."}
-          </p>
-          {answer.explanation && (
-            <p className="[overflow-wrap:anywhere] whitespace-pre-line text-slate-600">
-              {answer.explanation}
-            </p>
-          )}
-        </div>
+      {graded && (
+        <p
+          className={`mt-3 inline-block rounded-full px-3 py-1 text-sm font-semibold ${
+            correct
+              ? "bg-teal-brand-soft text-teal-brand-strong"
+              : "bg-red-50 text-red-800"
+          }`}
+        >
+          {correct ? "Correct" : "Wrong"}{" "}
+          <span aria-hidden="true">{correct ? "✓" : "✗"}</span>
+        </p>
       )}
     </li>
   );

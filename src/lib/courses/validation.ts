@@ -35,7 +35,9 @@ function checkText(
   value: string,
   { label, max, required }: { label: string; max: number; required?: boolean },
 ): string | undefined {
-  if (required && !value) return `Enter a ${label}.`;
+  if (required && !value) {
+    return `Enter ${/^[aeiou]/.test(label) ? "an" : "a"} ${label}.`;
+  }
   if (value.length > max) return `Use up to ${max} characters.`;
 }
 
@@ -153,6 +155,7 @@ export function checkQuizQuestion(input: QuizInput) {
     explanation: checkText(explanation, {
       label: "explanation",
       max: MAX_EXPLANATION_LENGTH,
+      required: true,
     }),
   };
   options.forEach((option, index) => {

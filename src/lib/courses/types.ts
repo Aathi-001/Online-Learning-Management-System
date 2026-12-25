@@ -43,7 +43,8 @@ export interface QuizResult {
   score: number;
   total: number;
   passed: boolean;
-  answers: { id: string; correctIndex: number; explanation: string }[];
+  /** Which questions were right. Never holds the right answers. */
+  answers: { id: string; correct: boolean }[];
 }
 
 /** How far a student is in one course. */
@@ -54,14 +55,25 @@ export interface CourseProgress {
   quizScore: number | null;
 }
 
-/** A row of the admin's student table: one student in one course. */
-export interface StudentProgress extends CourseProgress {
-  studentId: string;
+/** The progress of a student in one course. */
+export interface StudentCourse extends CourseProgress {
+  courseId: string;
+  courseTitle: string;
+}
+
+/** A course on the student page. */
+export interface StudentCourseDetail extends StudentCourse {
+  /** The track of the course. */
+  track: string;
+}
+
+/** A student with every course they are enrolled in, as admins see them. */
+export interface Student<Item extends StudentCourse = StudentCourse> {
+  id: string;
   name: string;
   email: string;
   track: string | null;
-  courseId: string;
-  courseTitle: string;
+  courses: Item[];
 }
 
 /**
@@ -86,6 +98,7 @@ export interface CourseWithLessons extends Course {
 export interface AdminCourse extends Course {
   updatedAt: string;
   lessonCount: number;
+  enrolledCount: number;
 }
 
 /** A card in the student catalog. */
@@ -98,11 +111,14 @@ export interface CatalogCourse extends Course {
 }
 
 export interface AdminStats {
+  students: number;
+  /** Tracks that have at least one student. */
+  activeTracks: number;
+  /** In percent. Null when there is nothing to average. */
+  progress: number | null;
+  quizScore: number | null;
   published: number;
   drafts: number;
-  lessons: number;
-  enrollments: number;
-  students: number;
 }
 
 /** What a form sends: every value is text, as the user typed it. */
@@ -125,11 +141,13 @@ export type QuizInput = Record<
   string
 >;
 
+export interface FailedAction<Field extends string = never> {
+  ok: false;
+  /** A problem with the whole request. */
+  error?: string;
+  fieldErrors?: Partial<Record<Field, string>>;
+}
+
 export type ActionResult<Field extends string = never> =
   | { ok: true }
-  | {
-      ok: false;
-      /** A problem with the whole request. */
-      error?: string;
-      fieldErrors?: Partial<Record<Field, string>>;
-    };
+  | FailedAction<Field>;

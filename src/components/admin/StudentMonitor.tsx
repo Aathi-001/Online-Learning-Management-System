@@ -1,247 +1,221 @@
 "use client";
 
-import { useState } from "react";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { ProgressBar } from "@/components/ui/ProgressBar";
-import { StatGrid } from "@/components/ui/StatGrid";
-import { cardClass, controlClass } from "@/components/ui/styles";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { MouseEvent } from "react";
+import { CellLabel, tableClass } from "@/components/admin/AdminTable";
+import { LessonProgress } from "@/components/admin/LessonProgress";
 import {
-  average,
+  TableToolbar,
+  useTableFilters,
+} from "@/components/admin/TableToolbar";
+import { TrackBadge } from "@/components/admin/TrackBadge";
+import { ActionMenu } from "@/components/ui/ActionMenu";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { paginate, Pagination } from "@/components/ui/Pagination";
+import { cardClass } from "@/components/ui/styles";
+import {
+  formatPercent,
+  initial,
   isCompleted,
-  PASS_MARK,
-  progressPercent,
+  overallProgress,
   progressStatus,
-  type ProgressStatus,
 } from "@/lib/courses/progress";
-import type { StudentProgress } from "@/lib/courses/types";
+import type { Student } from "@/lib/courses/types";
 
-const STATUS_STYLES: Record<
-  ProgressStatus,
-  { badge: string; percent: string; bar: "teal" | "blue" }
-> = {
-  Completed: {
-    badge: "border-transparent bg-teal-brand-soft text-teal-brand-strong",
-    percent: "text-teal-brand-strong",
-    bar: "teal",
-  },
-  "In Progress": {
-    badge: "border-transparent bg-accent-soft text-accent-strong",
-    percent: "text-teal-brand-strong",
-    bar: "teal",
-  },
-  "Just Started": {
-    badge: "border-amber-300 bg-amber-50 text-amber-800",
-    percent: "text-amber-700",
-    bar: "blue",
-  },
-};
+/** Students who haven't started are found under Just Started. */
+const STATUS_FILTERS = ["Completed", "In Progress", "Just Started"].map(
+  (status) => ({ value: status, label: status }),
+);
 
-function formatPercent(value: number | null): string {
-  return value === null ? "–" : `${value}%`;
+const AVATAR_COLORS = [
+  "bg-accent-soft text-accent-strong",
+  "bg-teal-brand-soft text-teal-brand-strong",
+  "bg-amber-100 text-amber-800",
+];
+
+/** Always the same color for the same student. */
+function avatarColor(id: string): string {
+  return AVATAR_COLORS[parseInt(id.slice(-6), 16) % AVATAR_COLORS.length];
 }
 
-function StudentStats({ rows }: { rows: StudentProgress[] }) {
-  const students = new Set(rows.map((row) => row.studentId));
-  const trackCount = new Set(rows.map((row) => row.track).filter(Boolean)).size;
-  // A course without lessons has no progress to measure.
-  const progress = average(
-    rows.filter((row) => row.lessonCount > 0).map(progressPercent),
-  );
-  const quizScore = average(
-    rows.flatMap((row) => (row.quizScore === null ? [] : [row.quizScore])),
-  );
-
-  return (
-    <StatGrid
-      stats={[
-        {
-          label: "Enrolled Students",
-          value: students.size.toLocaleString("en-US"),
-          color: "text-slate-900",
-          note: `Across ${trackCount} ${trackCount === 1 ? "track" : "tracks"}`,
-          noteColor: "text-teal-brand-strong",
-        },
-        {
-          label: "Avg. Course Progress",
-          value: formatPercent(progress),
-          color: "text-accent",
-          note: "Lessons completed",
-        },
-        {
-          label: "Avg. Quiz Score",
-          value: formatPercent(quizScore),
-          color: "text-teal-brand",
-          note: `Pass mark: ${PASS_MARK}%`,
-        },
-        {
-          label: "Completed Courses",
-          value: rows.filter(isCompleted).length.toLocaleString("en-US"),
-          color: "text-slate-900",
-          note: "100% finished",
-        },
-      ]}
-    />
-  );
+function matchesStatus(student: Student, filter: string): boolean {
+  if (!filter) return true;
+  const status = progressStatus(overallProgress(student.courses));
+  return (status === "Not Started" ? "Just Started" : status) === filter;
 }
 
-function StudentRow({ row }: { row: StudentProgress }) {
-  const percent = progressPercent(row);
-  const status = progressStatus(row);
-  const styles = STATUS_STYLES[status];
+function StudentRow({
+  student,
+  tracks,
+}: {
+  student: Student;
+  tracks: string[];
+}) {
+  const router = useRouter();
+  const { id, name, email, track, courses } = student;
+  const href = `/admin/students/${id}`;
+  const overall = overallProgress(courses);
+  const doneCount = courses.filter(isCompleted).length;
+
+  function openStudent(event: MouseEvent<HTMLElement>) {
+    // The name and the menu handle their own clicks. Selecting text, such as the
+    // email, is not a click on the row.
+    if (
+      (event.target as Element).closest('a, button, [role="menu"]') ||
+      window.getSelection()?.toString()
+    ) {
+      return;
+    }
+    if (event.metaKey || event.ctrlKey) window.open(href, "_blank", "noopener");
+    else router.push(href);
+  }
 
   return (
-    <tr className="border-t border-slate-200 *:px-4 *:py-4 *:first:pl-5 *:last:pr-5 sm:*:first:pl-7 sm:*:last:pr-7">
-      <th scope="row" className="max-w-72 min-w-56 font-normal">
-        <span className="block font-semibold [overflow-wrap:anywhere] text-slate-900">
-          {row.name || "No name"}
-        </span>
-        <span className="block text-xs [overflow-wrap:anywhere] text-slate-500">
-          {row.email}
+    <tr
+      onClick={openStudent}
+      className={`cursor-pointer grid-cols-2 hover:bg-slate-50 sm:grid-cols-[1fr_1fr_1.5fr_auto] ${tableClass.row}`}
+    >
+      <th scope="row" className="col-span-full font-normal">
+        <span className={tableClass.title}>
+          <span
+            aria-hidden="true"
+            className={`flex size-10 shrink-0 items-center justify-center rounded-full font-semibold ${avatarColor(id)}`}
+          >
+            {initial(name || email)}
+          </span>
+          <span className="min-w-0">
+            <Link
+              href={href}
+              className="font-semibold [overflow-wrap:anywhere] text-accent hover:underline"
+            >
+              {name || "No name"}
+            </Link>
+            <span className="block text-xs [overflow-wrap:anywhere] text-slate-500">
+              {email}
+            </span>
+          </span>
         </span>
       </th>
-      <td>
-        {row.track ? (
-          <span className="inline-block max-w-48 rounded-lg bg-accent-soft px-2.5 py-1 [overflow-wrap:anywhere] text-accent-strong">
-            {row.track}
-          </span>
-        ) : (
-          <span className="text-slate-500">None</span>
-        )}
+      <td className="min-w-0">
+        <CellLabel>Track</CellLabel>
+        <TrackBadge track={track} tracks={tracks} />
       </td>
-      <td className="max-w-72 min-w-44 [overflow-wrap:anywhere] text-slate-800">
-        {row.courseTitle}
+      <td className="xl:whitespace-nowrap">
+        <CellLabel>Enrolled courses</CellLabel>
+        {courses.length} {courses.length === 1 ? "Course" : "Courses"}{" "}
+        <span
+          className={doneCount > 0 ? "text-teal-brand-strong" : "text-slate-500"}
+        >
+          · {doneCount} done
+        </span>
       </td>
-      <td className="w-56">
-        <div className="mb-1.5 flex justify-between gap-3 whitespace-nowrap">
-          <span className="font-medium text-slate-900">
-            {row.completedCount} / {row.lessonCount}{" "}
-            {row.lessonCount === 1 ? "lesson" : "lessons"}
-          </span>
-          <span className={`font-semibold ${styles.percent}`}>{percent}%</span>
-        </div>
-        <ProgressBar
-          percent={percent}
-          color={styles.bar}
-          label={`Progress of ${row.name || row.email} in ${row.courseTitle}`}
+      <td className="col-span-2 sm:col-span-1 xl:w-60">
+        <CellLabel>Overall progress</CellLabel>
+        <LessonProgress
+          progress={overall}
+          label={`Overall progress of ${name || email}`}
         />
       </td>
       <td className="font-bold text-slate-900">
-        {row.quizScore === null ? (
+        <CellLabel>Avg quiz</CellLabel>
+        {overall.quizScore === null ? (
           <span className="font-normal text-slate-500">No quiz yet</span>
         ) : (
-          `${row.quizScore}%`
+          formatPercent(overall.quizScore)
         )}
       </td>
-      <td>
-        <span
-          className={`inline-block rounded-full border px-2.5 py-1 font-medium whitespace-nowrap ${styles.badge}`}
-        >
-          {status}
-          {status === "Completed" && <span aria-hidden="true"> ✓</span>}
-        </span>
+      <td className={tableClass.action}>
+        <ActionMenu
+          label={`Actions for ${name || email}`}
+          items={[{ label: "View Details", icon: "view", href }]}
+        />
       </td>
     </tr>
   );
 }
 
 interface StudentMonitorProps {
-  rows: StudentProgress[];
+  students: Student[];
   /** The names of all tracks. */
   tracks: string[];
 }
 
-/** The Students tab: totals, and a table with each student in each course. */
-export function StudentMonitor({ rows, tracks }: StudentMonitorProps) {
-  const [search, setSearch] = useState("");
-  const [chosenTrack, setChosenTrack] = useState("");
-  // The chosen track can disappear when an admin deletes it.
-  const track = tracks.includes(chosenTrack) ? chosenTrack : "";
-
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const visible = rows.filter((row) => {
-    const text = `${row.name} ${row.email}`.toLowerCase();
-    return (
-      (!track || row.track === track) &&
-      words.every((word) => text.includes(word))
-    );
-  });
+/** The Students tab: one row for each student. */
+export function StudentMonitor({ students, tracks }: StudentMonitorProps) {
+  const filters = useTableFilters(tracks);
+  const visible = students.filter(
+    (student) =>
+      (!filters.track || student.track === filters.track) &&
+      matchesStatus(student, filters.status) &&
+      filters.matchesSearch(`${student.name} ${student.email}`),
+  );
+  const { rows, ...pages } = paginate(
+    visible,
+    filters.page,
+    filters.pageSize,
+  );
 
   return (
-    <>
-      <StudentStats rows={rows} />
+    <section
+      aria-labelledby="student-progress"
+      className={`${cardClass} mt-8 overflow-hidden`}
+    >
+      <TableToolbar
+        title="Student Progress Monitor"
+        titleId="student-progress"
+        count={`${students.length} ${students.length === 1 ? "student" : "students"}`}
+        searchLabel="Search students by name or email"
+        searchPlaceholder="Search name or email…"
+        tracks={tracks}
+        statuses={STATUS_FILTERS}
+        filters={filters}
+      />
 
-      <section
-        aria-labelledby="student-progress"
-        className={`${cardClass} mt-8 overflow-hidden`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:px-7">
-          <h2 id="student-progress" className="text-lg font-bold text-slate-900">
-            Student Progress Monitor
-          </h2>
-          <div className="flex w-full flex-col gap-3 min-[480px]:flex-row sm:w-auto">
-            <input
-              type="search"
-              aria-label="Search students by name or email"
-              placeholder="Search name or email…"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className={`${controlClass} h-11 sm:w-56`}
+      <div className="border-t border-slate-200">
+        {students.length === 0 ? (
+          <EmptyState title="No students yet">
+            Students appear here as soon as they register.
+          </EmptyState>
+        ) : visible.length === 0 ? (
+          <EmptyState title="No matching students">
+            Try another search, track or status.
+          </EmptyState>
+        ) : (
+          <>
+            <table className={tableClass.table}>
+              <thead className={tableClass.head}>
+                <tr className={tableClass.headRow}>
+                  <th scope="col">Student</th>
+                  <th scope="col">Track</th>
+                  <th scope="col">Enrolled courses</th>
+                  <th scope="col">Overall progress</th>
+                  <th scope="col">Avg quiz</th>
+                  <th scope="col" className="text-right">
+                    Action
+                  </th>
+                </tr>
+              </thead>
+              <tbody className={tableClass.body}>
+                {rows.map((student) => (
+                  <StudentRow
+                    key={student.id}
+                    student={student}
+                    tracks={tracks}
+                  />
+                ))}
+              </tbody>
+            </table>
+            <Pagination
+              pages={pages}
+              noun="students"
+              onChange={filters.setPage}
+              pageSize={filters.pageSize}
+              onPageSizeChange={filters.setPageSize}
             />
-            <select
-              aria-label="Filter by registered track"
-              value={track}
-              onChange={(event) => setChosenTrack(event.target.value)}
-              className={`${controlClass} h-11 sm:w-56`}
-            >
-              <option value="">All Tracks</option>
-              {tracks.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="border-t border-slate-200">
-          {rows.length === 0 ? (
-            <EmptyState title="No enrolled students yet">
-              Students appear here as soon as they enroll in a course.
-            </EmptyState>
-          ) : visible.length === 0 ? (
-            <EmptyState title="No matching students">
-              Try another search or track.
-            </EmptyState>
-          ) : (
-            // Scrolls sideways on small screens, also with the keyboard.
-            <div
-              role="region"
-              aria-labelledby="student-progress"
-              tabIndex={0}
-              className="relative overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-            >
-              <table className="w-full min-w-[1040px] text-left text-sm">
-                <thead className="bg-slate-50 text-xs tracking-wider text-slate-500 uppercase">
-                  <tr className="*:px-4 *:py-4 *:font-semibold *:first:pl-5 *:last:pr-5 sm:*:first:pl-7 sm:*:last:pr-7">
-                    <th scope="col">Student</th>
-                    <th scope="col">Registered track</th>
-                    <th scope="col">Course</th>
-                    <th scope="col">Progress</th>
-                    <th scope="col">Avg. quiz score</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((row) => (
-                    <StudentRow
-                      key={`${row.studentId} ${row.courseId}`}
-                      row={row}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </section>
-    </>
+          </>
+        )}
+      </div>
+    </section>
   );
 }

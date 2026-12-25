@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { moveToasts } from "@/components/ui/toast";
 
 interface ModalProps {
   open: boolean;
@@ -19,14 +20,18 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
 
   useEffect(() => {
     const dialog = ref.current;
-    if (!dialog || dialog.open === open) return;
-    if (open) {
+    if (!dialog) return;
+    if (open && !dialog.open) {
       dialog.showModal();
       dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-    } else {
+    } else if (!open && dialog.open) {
       dialog.close();
     }
+    moveToasts();
   }, [open]);
+
+  // For a page that is left while its dialog is open.
+  useEffect(() => moveToasts, []);
 
   return (
     <dialog

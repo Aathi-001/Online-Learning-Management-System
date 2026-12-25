@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CompleteLesson } from "@/components/courses/CompleteLesson";
 import { LessonVideo } from "@/components/courses/LessonVideo";
+import { PdfNotes } from "@/components/courses/PdfNotes";
 import { QuizCard } from "@/components/courses/QuizCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { buttonClass, cardClass } from "@/components/ui/styles";
@@ -107,7 +108,7 @@ export function LessonPlayer({
   if (!lesson) {
     return (
       <div className={cardClass}>
-        <h1 className="border-b border-slate-200 p-5 text-xl font-bold [overflow-wrap:anywhere] text-slate-900 sm:px-7">
+        <h1 className="border-b border-slate-200 p-5 text-xl font-bold capitalize [overflow-wrap:anywhere] text-slate-900 sm:px-7">
           {course.title}
         </h1>
         <EmptyState title="No lessons yet">
@@ -131,17 +132,25 @@ export function LessonPlayer({
   );
 
   return (
-    // On small screens the video comes first and the lesson list last.
+    // On small screens the lesson comes first and the lesson list last.
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-8">
       <div className="min-w-0 space-y-6 lg:order-last">
-        <LessonVideo lesson={lesson} />
+        {/* Only what the admin added to this lesson. */}
+        {lesson.videoUrl && (
+          <LessonVideo
+            // Siblings need different keys, or the old video stays on the page.
+            key={`video-${lesson.id}`}
+            url={lesson.videoUrl}
+            title={lesson.title}
+          />
+        )}
         <section className={`${cardClass} p-5 sm:p-7`}>
           <p className="text-sm font-medium text-accent-strong">
             {[`Lesson ${index + 1} of ${lessons.length}`, lessonSummary(lesson)]
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <h1 className="mt-1 text-2xl font-bold [overflow-wrap:anywhere] text-slate-900">
+          <h1 className="mt-1 text-xl font-bold [overflow-wrap:anywhere] text-slate-900 sm:text-2xl">
             {lesson.title}
           </h1>
           {lesson.description && (
@@ -149,18 +158,8 @@ export function LessonPlayer({
               {lesson.description}
             </p>
           )}
-          {lesson.pdfUrl && (
-            <a
-              href={lesson.pdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`mt-5 ${buttonClass.teal}`}
-            >
-              Open PDF Notes
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
-          )}
         </section>
+        {lesson.pdfUrl && <PdfNotes url={lesson.pdfUrl} />}
         {quiz.length > 0 ? (
           <QuizCard
             key={lesson.id}
@@ -185,7 +184,7 @@ export function LessonPlayer({
 
       <nav
         aria-labelledby="course-content"
-        className={`${cardClass} min-w-0 overflow-hidden lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-3rem)] lg:flex-col`}
+        className={`${cardClass} min-w-0 overflow-hidden lg:sticky lg:top-24 lg:flex lg:max-h-[calc(100dvh-7.5rem)] lg:flex-col`}
       >
         <div className="border-b border-slate-200 bg-slate-50 p-5 sm:px-6">
           <p className="text-xs font-semibold tracking-wider text-accent-strong uppercase">
@@ -193,7 +192,7 @@ export function LessonPlayer({
           </p>
           <h2
             id="course-content"
-            className="mt-1 text-lg font-bold [overflow-wrap:anywhere] text-slate-900"
+            className="mt-1 text-lg font-bold capitalize [overflow-wrap:anywhere] text-slate-900"
           >
             {course.title}
           </h2>

@@ -3,7 +3,9 @@
 import { useActionState, type ReactNode } from "react";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { buttonClass, cardClass } from "@/components/ui/styles";
+import { runAction } from "@/components/ui/toast";
 import { completeLesson } from "@/lib/courses/actions";
+import type { ActionResult } from "@/lib/courses/types";
 
 interface CompleteLessonProps {
   lessonId: string;
@@ -23,9 +25,11 @@ export function CompleteLesson({
   nextLink,
 }: CompleteLessonProps) {
   const [state, action, pending] = useActionState(
-    completeLesson.bind(null, lessonId),
-    {},
+    (): Promise<ActionResult> =>
+      runAction(() => completeLesson(lessonId), "Lesson completed."),
+    { ok: true },
   );
+  const error = state.ok ? undefined : state.error;
 
   return (
     <section
@@ -63,8 +67,8 @@ export function CompleteLesson({
               </form>
             )}
       </div>
-      <div className={state.error && "mt-4"}>
-        <ErrorMessage message={state.error} />
+      <div className={error && "mt-4"}>
+        <ErrorMessage message={error} />
       </div>
     </section>
   );

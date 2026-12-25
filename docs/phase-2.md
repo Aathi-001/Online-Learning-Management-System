@@ -43,7 +43,8 @@ access for students and admins. For setup steps, see the
 
 - The session is kept in cookies that browser scripts can't read. It lasts after
   a reload or browser restart, and is refreshed automatically.
-- The header shows the user's name, a role badge and a Sign out button.
+- The header shows the user's name, email, role and first initial. Clicking them
+  asks whether to sign out (since [Phase 5](phase-5.md)).
 
 ## Roles and security
 
@@ -73,7 +74,7 @@ access for students and admins. For setup steps, see the
 | `src/lib/supabase/` | Supabase client and settings |
 | `src/proxy.ts` | Session refresh and the signed-out redirect |
 | `src/components/auth/` | Login and register layout and forms |
-| `src/components/layout/AccountMenu.tsx` | Header buttons, name and role badge |
+| `src/components/layout/AccountMenu.tsx` | Header buttons. The signed-in part is in `ProfileMenu.tsx` |
 | `supabase/migrations/0001_profiles.sql` | Table, policies and trigger. Safe to run again |
 | `supabase/templates/confirm-signup.html` | Branded confirmation email |
 

@@ -12,9 +12,9 @@ export interface Stat {
 /** The row of statistics cards on the admin pages. */
 export function StatGrid({ stats }: { stats: Stat[] }) {
   return (
-    <dl className="mt-8 grid gap-4 min-[480px]:grid-cols-2 sm:gap-6 xl:grid-cols-4">
+    <dl className="mt-8 grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-4">
       {stats.map(({ label, value, color, note, noteColor }) => (
-        <div key={label} className={`${cardClass} p-5 sm:p-6`}>
+        <div key={label} className={`${cardClass} p-4 sm:p-6`}>
           <dt className="text-xs font-medium tracking-wider text-slate-500 uppercase">
             {label}
           </dt>

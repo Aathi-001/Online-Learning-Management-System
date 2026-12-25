@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { CourseCover } from "@/components/courses/CourseThumbnail";
 import { EnrollButton } from "@/components/courses/EnrollButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -9,8 +10,6 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { isCompleted, progressPercent } from "@/lib/courses/progress";
 import type { CatalogCourse, CourseProgress } from "@/lib/courses/types";
-
-const COVER_COLORS = ["bg-slate-900", "bg-teal-brand", "bg-accent"];
 
 function contentSummary({ lessonCount, hasVideos, hasPdfs }: CatalogCourse) {
   const count = `${lessonCount} ${lessonCount === 1 ? "Lesson" : "Lessons"}`;
@@ -67,39 +66,14 @@ function EnrolledContent({
 
 function CourseCard({
   course,
-  coverColor,
   isAdmin,
 }: {
   course: CatalogCourse;
-  coverColor: string;
   isAdmin: boolean;
 }) {
-  const completed = course.progress !== null && isCompleted(course.progress);
   return (
     <li className={`${cardClass} flex min-w-0 flex-col overflow-hidden`}>
-      <div
-        className={`relative flex min-h-40 flex-col justify-between gap-6 p-5 text-white sm:min-h-44 sm:p-6 ${completed ? "bg-teal-brand" : coverColor}`}
-      >
-        {course.thumbnailUrl && (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element -- admins can link to any site */}
-            <img
-              src={course.thumbnailUrl}
-              alt=""
-              loading="lazy"
-              className="absolute inset-0 size-full object-cover"
-            />
-            {/* Keeps the title readable on any image. */}
-            <div className="absolute inset-0 bg-slate-900/60" />
-          </>
-        )}
-        <p className="relative max-w-full self-start rounded-lg bg-black/25 px-2.5 py-1 text-xs font-medium [overflow-wrap:anywhere]">
-          {course.track}
-        </p>
-        <h2 className="relative text-xl font-bold [overflow-wrap:anywhere]">
-          {course.title}
-        </h2>
-      </div>
+      <CourseCover course={course} />
       <div className="flex flex-1 flex-col p-5 sm:p-6">
         {course.progress ? (
           <EnrolledContent course={course} progress={course.progress} />
@@ -131,28 +105,24 @@ function CourseCard({
 }
 
 interface CatalogProps {
+  /** For a student, only the courses of their registered track. */
   courses: CatalogCourse[];
-  /** The names of all tracks, also those without courses. */
-  tracks: string[];
-  /** The student's registered track, which is shown first. */
-  myTrack: string | null;
-  /** Admins can preview courses, but only students can enroll. */
   isAdmin: boolean;
+  /** The student's registered track. */
+  myTrack: string | null;
+  /** The names of all tracks, for the admin's filter. */
+  tracks: string[];
 }
 
-export function Catalog({ courses, tracks, myTrack, isAdmin }: CatalogProps) {
+/** Students see their own track. Admins preview every published course. */
+export function Catalog({ courses, isAdmin, myTrack, tracks }: CatalogProps) {
   // Null stands for all tracks.
-  const [chosenTrack, setChosenTrack] = useState(myTrack);
+  const [chosenTrack, setChosenTrack] = useState<string | null>(null);
   // The chosen track can disappear when an admin deletes it.
-  const track =
+  const filter =
     chosenTrack !== null && tracks.includes(chosenTrack) ? chosenTrack : null;
-  const options = [
-    null,
-    ...(myTrack ? [myTrack] : []),
-    ...tracks.filter((name) => name !== myTrack),
-  ];
   const visible = courses.filter(
-    (course) => track === null || course.track === track,
+    (course) => filter === null || course.track === filter,
   );
 
   return (
@@ -162,18 +132,17 @@ export function Catalog({ courses, tracks, myTrack, isAdmin }: CatalogProps) {
         description={
           myTrack ? (
             <>
-              Showing your registered track{" "}
+              Courses for your registered track{" "}
               <strong className="font-semibold text-accent-strong">
                 {myTrack}
-              </strong>{" "}
-              by default.
+              </strong>
             </>
           ) : (
             "Structured video lessons and concise PDF notes curated for you."
           )
         }
       >
-        {courses.length > 0 && tracks.length > 0 && (
+        {isAdmin && courses.length > 0 && (
           // Scrolls sideways when the tracks don't fit. The padding keeps the
           // focus outline from being cut off.
           <div
@@ -181,65 +150,70 @@ export function Catalog({ courses, tracks, myTrack, isAdmin }: CatalogProps) {
             aria-label="Filter by track"
             className="-m-1 flex max-w-[calc(100%+0.5rem)] gap-2.5 overflow-x-auto p-1"
           >
-            {options.map((option) => (
+            {[null, ...tracks].map((option) => (
               <button
                 key={option ?? ""}
                 type="button"
-                aria-pressed={option === track}
+                aria-pressed={option === filter}
                 onClick={() => setChosenTrack(option)}
                 className={`min-h-10 shrink-0 rounded-full border px-4 text-sm font-medium whitespace-nowrap ${
-                  option === track
+                  option === filter
                     ? "border-accent bg-accent text-white"
                     : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-100"
                 }`}
               >
                 {option ?? "All Tracks"}
-                {option !== null && option === myTrack && " (My Track)"}
               </button>
             ))}
           </div>
         )}
       </PageHeader>
 
-      {courses.length === 0 ? (
-        <div className={`${cardClass} mt-8`}>
-          <EmptyState title="No courses yet">
-            {isAdmin
-              ? "Published courses appear here. Publish one in the admin panel."
-              : "New courses appear here as soon as they are published."}
-          </EmptyState>
-        </div>
-      ) : visible.length === 0 ? (
-        <div className={`${cardClass} mt-8`}>
-          <EmptyState
-            title="No courses in this track yet"
-            action={
-              <button
-                type="button"
-                onClick={() => setChosenTrack(null)}
-                className={buttonClass.outline}
-              >
-                Show all tracks
-              </button>
-            }
-          >
-            Choose another track, or check back later.
-          </EmptyState>
+      {visible.length === 0 ? (
+        <div className={`${cardClass} mt-6`}>
+          <NoCourses isAdmin={isAdmin} myTrack={myTrack} filter={filter} />
         </div>
       ) : (
-        <ul className="mt-8 grid gap-6 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
+        <ul className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {visible.map((course) => (
-            <CourseCard
-              key={course.id}
-              course={course}
-              coverColor={
-                COVER_COLORS[tracks.indexOf(course.track) % COVER_COLORS.length]
-              }
-              isAdmin={isAdmin}
-            />
+            <CourseCard key={course.id} course={course} isAdmin={isAdmin} />
           ))}
         </ul>
       )}
     </>
+  );
+}
+
+function NoCourses({
+  isAdmin,
+  myTrack,
+  filter,
+}: Pick<CatalogProps, "isAdmin" | "myTrack"> & { filter: string | null }) {
+  if (filter) {
+    return (
+      <EmptyState title="No courses in this track yet">
+        Choose another track to see its courses.
+      </EmptyState>
+    );
+  }
+  if (isAdmin) {
+    return (
+      <EmptyState title="No courses yet">
+        Published courses appear here. Publish one in the admin panel.
+      </EmptyState>
+    );
+  }
+  if (!myTrack) {
+    return (
+      <EmptyState title="Your account has no learning track">
+        Courses appear here once you have a track. Please contact your
+        administrator.
+      </EmptyState>
+    );
+  }
+  return (
+    <EmptyState title="No courses in your track yet">
+      New courses appear here as soon as they are published.
+    </EmptyState>
   );
 }

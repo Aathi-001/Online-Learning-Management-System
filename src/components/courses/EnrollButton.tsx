@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { buttonClass } from "@/components/ui/styles";
+import { runAction } from "@/components/ui/toast";
 import { enroll } from "@/lib/courses/actions";
 
 interface EnrollButtonProps {
@@ -11,23 +13,36 @@ interface EnrollButtonProps {
 }
 
 export function EnrollButton({ courseId, courseTitle }: EnrollButtonProps) {
-  const [state, action, pending] = useActionState(
-    enroll.bind(null, courseId),
-    {},
-  );
+  const router = useRouter();
+  const [error, setError] = useState<string>();
+  const [pending, startTransition] = useTransition();
+
+  function start() {
+    setError(undefined);
+    startTransition(async () => {
+      const result = await runAction(
+        () => enroll(courseId),
+        "You are enrolled in this course.",
+      );
+      if (result.ok) startTransition(() => router.push(`/courses/${courseId}`));
+      else setError(result.error);
+    });
+  }
+
   return (
-    <form action={action}>
+    <div>
       <button
-        type="submit"
+        type="button"
+        onClick={start}
         aria-label={`Enroll now in ${courseTitle}`}
         disabled={pending}
         className={`w-full ${buttonClass.tealSoft}`}
       >
         {pending ? "Enrolling…" : "Enroll Now"}
       </button>
-      <div className={state.error && "mt-3"}>
-        <ErrorMessage message={state.error} />
+      <div className={error && "mt-3"}>
+        <ErrorMessage message={error} />
       </div>
-    </form>
+    </div>
   );
 }

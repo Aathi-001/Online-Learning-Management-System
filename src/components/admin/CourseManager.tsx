@@ -1,9 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useTransition } from "react";
+import { CellLabel, tableClass } from "@/components/admin/AdminTable";
+import {
+  TableToolbar,
+  useTableFilters,
+} from "@/components/admin/TableToolbar";
+import { TrackBadge } from "@/components/admin/TrackBadge";
 import { TrackManager } from "@/components/admin/TrackManager";
+import { CourseThumbnail } from "@/components/courses/CourseThumbnail";
 import { StatusBadge } from "@/components/courses/StatusBadge";
+import { ActionMenu } from "@/components/ui/ActionMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
@@ -13,7 +20,9 @@ import {
   TextAreaField,
   TextField,
 } from "@/components/ui/FormDialog";
-import { buttonClass, cardClass, controlClass } from "@/components/ui/styles";
+import { paginate, Pagination } from "@/components/ui/Pagination";
+import { buttonClass, cardClass } from "@/components/ui/styles";
+import { runAction } from "@/components/ui/toast";
 import { deleteCourse, saveCourse, setCourseStatus } from "@/lib/courses/actions";
 import type { AdminCourse, CourseInput, Track } from "@/lib/courses/types";
 import {
@@ -27,15 +36,10 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-/** Up to three letters that stand in for a missing thumbnail. */
-function initials(title: string): string {
-  const words = title.split(/\s+/).filter((word) => /^[\p{L}\p{N}]/u.test(word));
-  return words
-    .slice(0, 2)
-    .map((word) => [...word][0])
-    .join("")
-    .toUpperCase();
-}
+const STATUS_FILTERS = [
+  { value: "published", label: "Published" },
+  { value: "draft", label: "Draft" },
+];
 
 type OpenDialog =
   | { type: "create" | "tracks" }
@@ -48,29 +52,33 @@ interface CourseManagerProps {
 }
 
 export function CourseManager({ courses, tracks }: CourseManagerProps) {
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
+  const trackNames = tracks.map(({ name }) => name);
+  const filters = useTableFilters(trackNames);
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const visible = courses.filter((course) => {
-    const text = `${course.title} ${course.track}`.toLowerCase();
-    return (
-      (status === "all" || course.status === status) &&
-      words.every((word) => text.includes(word))
-    );
-  });
+  const visible = courses.filter(
+    (course) =>
+      (!filters.track || course.track === filters.track) &&
+      (!filters.status || course.status === filters.status) &&
+      filters.matchesSearch(`${course.title} ${course.track}`),
+  );
+  const { rows, ...pages } = paginate(
+    visible,
+    filters.page,
+    filters.pageSize,
+  );
   const edited = dialog?.type === "edit" ? dialog.course : null;
   const deleted = dialog?.type === "delete" ? dialog.course : null;
 
   function toggleStatus(course: AdminCourse) {
     setError(undefined);
     startTransition(async () => {
-      const result = await setCourseStatus(
-        course.id,
-        course.status === "published" ? "draft" : "published",
+      const publish = course.status !== "published";
+      const result = await runAction(
+        () => setCourseStatus(course.id, publish ? "published" : "draft"),
+        publish ? "Course published." : "Course unpublished.",
       );
       if (!result.ok) setError(result.error);
     });
@@ -102,31 +110,16 @@ export function CourseManager({ courses, tracks }: CourseManagerProps) {
         aria-labelledby="all-courses"
         className={`${cardClass} mt-4 overflow-hidden`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:px-7">
-          <h2 id="all-courses" className="text-lg font-bold text-slate-900">
-            All Courses
-          </h2>
-          <div className="flex w-full flex-col gap-3 min-[480px]:flex-row sm:w-auto">
-            <input
-              type="search"
-              aria-label="Search courses"
-              placeholder="Search courses…"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className={`${controlClass} h-11 sm:w-56`}
-            />
-            <select
-              aria-label="Filter by status"
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-              className={`${controlClass} h-11 min-[480px]:w-40`}
-            >
-              <option value="all">All Status</option>
-              <option value="published">Published</option>
-              <option value="draft">Draft</option>
-            </select>
-          </div>
-        </div>
+        <TableToolbar
+          title="All Courses"
+          titleId="all-courses"
+          count={`${courses.length} total`}
+          searchLabel="Search courses"
+          searchPlaceholder="Search courses…"
+          tracks={trackNames}
+          statuses={STATUS_FILTERS}
+          filters={filters}
+        />
 
         <div className={error && "px-5 pb-4 sm:px-7"}>
           <ErrorMessage message={error} />
@@ -151,50 +144,34 @@ export function CourseManager({ courses, tracks }: CourseManagerProps) {
             </EmptyState>
           ) : visible.length === 0 ? (
             <EmptyState title="No matching courses">
-              Try another search or status.
+              Try another search, track or status.
             </EmptyState>
           ) : (
-            // Scrolls sideways on small screens, also with the keyboard.
-            <div
-              role="region"
-              aria-labelledby="all-courses"
-              tabIndex={0}
-              className="relative overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-            >
-              <table className="w-full min-w-[960px] text-left text-sm">
-                <thead className="bg-slate-50 text-xs tracking-wider text-slate-500 uppercase">
-                  <tr className="*:px-4 *:py-4 *:font-semibold *:first:pl-5 *:last:pr-5 sm:*:first:pl-7 sm:*:last:pr-7">
+            <>
+              <table className={tableClass.table}>
+                <thead className={tableClass.head}>
+                  <tr className={tableClass.headRow}>
                     <th scope="col">Course title</th>
                     <th scope="col">Track</th>
                     <th scope="col">Lessons</th>
+                    <th scope="col">Enrolled</th>
                     <th scope="col">Status</th>
                     <th scope="col" className="text-right">
                       Actions
                     </th>
                   </tr>
                 </thead>
-                <tbody>
-                  {visible.map((course) => (
+                <tbody className={tableClass.body}>
+                  {rows.map((course) => (
                     <tr
                       key={course.id}
-                      className="border-t border-slate-200 *:px-4 *:py-4 *:first:pl-5 *:last:pr-5 sm:*:first:pl-7 sm:*:last:pr-7"
+                      className={`grid-cols-2 sm:grid-cols-4 ${tableClass.row}`}
                     >
-                      <th scope="row" className="font-normal">
-                        <div className="flex items-center gap-3.5">
-                          <span className="relative flex h-10 w-13 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-accent-soft text-xs font-bold text-accent-strong">
-                            {initials(course.title)}
-                            {course.thumbnailUrl && (
-                              // eslint-disable-next-line @next/next/no-img-element -- admins can link to any site
-                              <img
-                                src={course.thumbnailUrl}
-                                alt=""
-                                loading="lazy"
-                                className="absolute inset-0 size-full object-cover"
-                              />
-                            )}
-                          </span>
+                      <th scope="row" className="col-span-full font-normal">
+                        <div className={tableClass.title}>
+                          <CourseThumbnail course={course} />
                           <span className="min-w-0">
-                            <span className="line-clamp-2 max-w-xs font-semibold [overflow-wrap:anywhere] text-slate-900">
+                            <span className="line-clamp-2 font-semibold capitalize [overflow-wrap:anywhere] text-slate-900 xl:max-w-xs">
                               {course.title}
                             </span>
                             <span className="text-xs whitespace-nowrap text-slate-500">
@@ -204,53 +181,73 @@ export function CourseManager({ courses, tracks }: CourseManagerProps) {
                           </span>
                         </div>
                       </th>
-                      <td>
-                        <span className="inline-block max-w-48 rounded-lg bg-accent-soft px-2.5 py-1 [overflow-wrap:anywhere] text-accent-strong">
-                          {course.track}
-                        </span>
+                      <td className="min-w-0">
+                        <CellLabel>Track</CellLabel>
+                        <TrackBadge track={course.track} tracks={trackNames} />
                       </td>
                       <td className="whitespace-nowrap">
+                        <CellLabel>Lessons</CellLabel>
                         {course.lessonCount}{" "}
                         {course.lessonCount === 1 ? "Lesson" : "Lessons"}
                       </td>
-                      <td>
-                        <StatusBadge status={course.status} />
+                      <td className="whitespace-nowrap">
+                        <CellLabel>Enrolled</CellLabel>
+                        {course.enrolledCount}{" "}
+                        {course.enrolledCount === 1 ? "student" : "students"}
                       </td>
                       <td>
-                        <div className="flex justify-end gap-2">
-                          <Link
-                            href={`/admin/courses/${course.id}`}
-                            aria-label={`Manage lessons of ${course.title}`}
-                            className={buttonClass.smallOutline}
-                          >
-                            Manage Lessons
-                          </Link>
-                          <button
-                            type="button"
-                            aria-label={`Edit ${course.title}`}
-                            onClick={() => setDialog({ type: "edit", course })}
-                            className={buttonClass.smallBlue}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`${course.status === "published" ? "Unpublish" : "Publish"} ${course.title}`}
-                            disabled={pending}
-                            onClick={() => toggleStatus(course)}
-                            className={`min-w-24 ${course.status === "published" ? buttonClass.smallOutline : buttonClass.smallTeal}`}
-                          >
-                            {course.status === "published"
-                              ? "Unpublish"
-                              : "Publish"}
-                          </button>
-                        </div>
+                        <CellLabel>Status</CellLabel>
+                        <StatusBadge status={course.status} />
+                      </td>
+                      <td className={tableClass.action}>
+                        <ActionMenu
+                          label={`Actions for ${course.title}`}
+                          items={[
+                            {
+                              label: "Manage Lessons",
+                              icon: "lessons",
+                              href: `/admin/courses/${course.id}`,
+                            },
+                            {
+                              label: "Edit",
+                              icon: "edit",
+                              onSelect: () => setDialog({ type: "edit", course }),
+                            },
+                            course.status === "published"
+                              ? {
+                                  label: "Unpublish",
+                                  icon: "unpublish",
+                                  disabled: pending,
+                                  onSelect: () => toggleStatus(course),
+                                }
+                              : {
+                                  label: "Publish",
+                                  icon: "publish",
+                                  disabled: pending,
+                                  onSelect: () => toggleStatus(course),
+                                },
+                            {
+                              label: "Delete",
+                              icon: "delete",
+                              danger: true,
+                              onSelect: () =>
+                                setDialog({ type: "delete", course }),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
+              <Pagination
+                pages={pages}
+                noun="courses"
+                onChange={filters.setPage}
+                pageSize={filters.pageSize}
+                onPageSizeChange={filters.setPageSize}
+              />
+            </>
           )}
         </div>
       </section>
@@ -259,19 +256,13 @@ export function CourseManager({ courses, tracks }: CourseManagerProps) {
         open={dialog?.type === "create" || edited !== null}
         title={edited ? "Edit course" : "Create new course"}
         submitLabel={edited ? "Save changes" : "Create course"}
-        onSubmit={(input) => saveCourse(edited?.id ?? null, input)}
-        onClose={() => setDialog(null)}
-        extraAction={
-          edited && (
-            <button
-              type="button"
-              onClick={() => setDialog({ type: "delete", course: edited })}
-              className={buttonClass.smallRed}
-            >
-              Delete course
-            </button>
+        onSubmit={(input) =>
+          runAction(
+            () => saveCourse(edited?.id ?? null, input),
+            edited ? "Course updated." : "Course created.",
           )
         }
+        onClose={() => setDialog(null)}
       >
         <CourseFields course={edited} tracks={tracks} />
       </FormDialog>
@@ -287,10 +278,12 @@ export function CourseManager({ courses, tracks }: CourseManagerProps) {
         open={deleted !== null}
         title="Delete this course?"
         confirmLabel="Delete course"
-        onConfirm={() => deleteCourse(deleted?.id ?? "")}
+        onConfirm={() =>
+          runAction(() => deleteCourse(deleted?.id ?? ""), "Course deleted.")
+        }
         onClose={() => setDialog(null)}
       >
-        <strong className="text-slate-900">{deleted?.title}</strong>, its lessons
+        <strong className="text-slate-900 capitalize">{deleted?.title}</strong>, its lessons
         and quizzes, and all enrollments and student progress in it will be
         deleted. This can&apos;t be undone. To hide
         the course from new students, unpublish it instead.
@@ -325,15 +318,10 @@ function CourseFields({
             : undefined
         }
         required
-        defaultValue={course?.track ?? ""}
-      >
-        <option value="" disabled>
-          Choose a track
-        </option>
-        {tracks.map(({ id, name }) => (
-          <option key={id}>{name}</option>
-        ))}
-      </SelectField>
+        placeholder="Choose a track"
+        defaultValue={course?.track}
+        options={tracks.map(({ name }) => ({ value: name, label: name }))}
+      />
       <TextAreaField
         name="description"
         label="Description"
@@ -353,10 +341,11 @@ function CourseFields({
         name="status"
         label="Status"
         defaultValue={course?.status ?? "draft"}
-      >
-        <option value="draft">Draft (hidden from students)</option>
-        <option value="published">Published</option>
-      </SelectField>
+        options={[
+          { value: "draft", label: "Draft (hidden from students)" },
+          { value: "published", label: "Published" },
+        ]}
+      />
     </>
   );
 }

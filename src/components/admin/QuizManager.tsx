@@ -1,15 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { LETTERS, QuestionFields } from "@/components/admin/QuestionFields";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import {
-  FormDialog,
-  SelectField,
-  TextAreaField,
-  TextField,
-} from "@/components/ui/FormDialog";
+import { FormDialog } from "@/components/ui/FormDialog";
 import { Modal } from "@/components/ui/Modal";
 import { buttonClass } from "@/components/ui/styles";
+import { runAction } from "@/components/ui/toast";
 import { deleteQuizQuestion, saveQuizQuestion } from "@/lib/courses/actions";
 import { PASS_MARK } from "@/lib/courses/progress";
 import type {
@@ -17,14 +14,20 @@ import type {
   Lesson,
   QuizInput,
 } from "@/lib/courses/types";
-import {
-  MAX_EXPLANATION_LENGTH,
-  MAX_OPTION_LENGTH,
-  MAX_QUESTION_LENGTH,
-} from "@/lib/courses/validation";
 
-const LETTERS = ["A", "B", "C", "D"] as const;
-const OPTION_FIELDS = ["option0", "option1", "option2", "option3"] as const;
+/** The question as the form holds it. */
+function toInput(question: AdminQuizQuestion): QuizInput {
+  const [option0, option1, option2, option3] = question.options;
+  return {
+    question: question.question,
+    option0,
+    option1,
+    option2,
+    option3,
+    correctIndex: question.correctIndex.toString(),
+    explanation: question.explanation,
+  };
+}
 
 /** What is open on top of the list. */
 type Step =
@@ -45,16 +48,24 @@ interface QuizManagerProps {
  */
 export function QuizManager({ lesson, questions, onClose }: QuizManagerProps) {
   const [step, setStep] = useState<Step>(null);
+  // The questions that were opened or closed by hand. At first, only question 1
+  // is open.
+  const [toggled, setToggled] = useState<Partial<Record<string, boolean>>>({});
   const edited = step?.type === "edit" ? step.question : null;
   const deleted = step?.type === "delete" ? step.question : null;
   const backToList = () => setStep(null);
+
+  function close() {
+    setToggled({});
+    onClose();
+  }
 
   return (
     <>
       <Modal
         open={lesson !== null && step === null}
         title="Manage quiz"
-        onClose={onClose}
+        onClose={close}
       >
         <p className="mt-1 text-sm leading-6 [overflow-wrap:anywhere] text-slate-500">
           {lesson?.title}
@@ -69,61 +80,49 @@ export function QuizManager({ lesson, questions, onClose }: QuizManagerProps) {
             <p className="mt-1 text-sm leading-6 text-slate-500">
               Students need {PASS_MARK}% to pass and unlock the next lesson.
             </p>
-            <ol className="mt-5 space-y-4">
+            <ol className="mt-5 space-y-3">
               {questions.map((question, index) => (
-                <li
-                  key={question.id}
-                  className="rounded-xl border border-slate-200 p-4"
-                >
-                  <h2 className="font-semibold [overflow-wrap:anywhere] whitespace-pre-line text-slate-900">
-                    {index + 1}. {question.question}
-                  </h2>
-                  <ul className="mt-3 space-y-1.5 text-sm">
-                    {question.options.map((option, optionIndex) => {
-                      const correct = optionIndex === question.correctIndex;
-                      return (
-                        <li
-                          key={optionIndex}
-                          className={`flex gap-2.5 rounded-lg px-3 py-2 ${
-                            correct
-                              ? "bg-teal-brand-soft font-medium text-teal-brand-strong"
-                              : "bg-slate-50"
-                          }`}
-                        >
-                          <span className="font-semibold">
-                            {LETTERS[optionIndex]}
-                          </span>
-                          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                            {option}
-                          </span>
-                          {correct && <span className="shrink-0">Correct ✓</span>}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  {question.explanation && (
-                    <p className="mt-3 text-sm leading-6 [overflow-wrap:anywhere] whitespace-pre-line text-slate-500">
-                      {question.explanation}
-                    </p>
-                  )}
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      aria-label={`Edit question ${index + 1}`}
-                      onClick={() => setStep({ type: "edit", question })}
-                      className={buttonClass.smallBlue}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete question ${index + 1}`}
-                      onClick={() => setStep({ type: "delete", question })}
-                      className={buttonClass.smallRed}
-                    >
-                      Delete
-                    </button>
-                  </div>
+                <li key={question.id}>
+                  <details
+                    open={toggled[question.id] ?? index === 0}
+                    onToggle={({ currentTarget: { open } }) =>
+                      setToggled((current) => ({
+                        ...current,
+                        [question.id]: open,
+                      }))
+                    }
+                    className="group rounded-xl border border-slate-200"
+                  >
+                    <summary className="flex list-none items-start gap-3 rounded-xl p-4 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs font-semibold text-accent-strong">
+                          Question {index + 1}
+                        </span>
+                        <span className="mt-0.5 line-clamp-1 font-semibold [overflow-wrap:anywhere] text-slate-900 group-open:line-clamp-none group-open:whitespace-pre-line">
+                          {question.question}
+                        </span>
+                      </span>
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="mt-1 size-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+                      >
+                        <path d="m4 6 4 4 4-4" />
+                      </svg>
+                    </summary>
+                    <QuestionDetails
+                      question={question}
+                      number={index + 1}
+                      isOnly={questions.length === 1}
+                      onEdit={() => setStep({ type: "edit", question })}
+                      onDelete={() => setStep({ type: "delete", question })}
+                    />
+                  </details>
                 </li>
               ))}
             </ol>
@@ -132,7 +131,7 @@ export function QuizManager({ lesson, questions, onClose }: QuizManagerProps) {
         <div className="mt-5 flex flex-wrap justify-end gap-3">
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             className={buttonClass.outline}
           >
             Done
@@ -155,60 +154,26 @@ export function QuizManager({ lesson, questions, onClose }: QuizManagerProps) {
         title={edited ? "Edit question" : "Add question"}
         submitLabel={edited ? "Save changes" : "Add question"}
         onSubmit={(input) =>
-          saveQuizQuestion(lesson?.id ?? "", edited?.id ?? null, input)
+          runAction(
+            () => saveQuizQuestion(lesson?.id ?? "", edited?.id ?? null, input),
+            edited ? "Quiz question updated." : "Quiz question added.",
+          )
         }
         onClose={backToList}
       >
-        <TextAreaField
-          name="question"
-          label="Question"
-          required
-          data-autofocus
-          rows={2}
-          maxLength={MAX_QUESTION_LENGTH}
-          defaultValue={edited?.question}
-        />
-        {OPTION_FIELDS.map((name, index) => (
-          <TextField
-            key={name}
-            name={name}
-            label={`Option ${LETTERS[index]}`}
-            required
-            autoComplete="off"
-            maxLength={MAX_OPTION_LENGTH}
-            defaultValue={edited?.options[index]}
-          />
-        ))}
-        <SelectField
-          name="correctIndex"
-          label="Correct option"
-          required
-          defaultValue={edited?.correctIndex ?? ""}
-        >
-          <option value="" disabled>
-            Choose the correct option
-          </option>
-          {LETTERS.map((letter, index) => (
-            <option key={letter} value={index}>
-              Option {letter}
-            </option>
-          ))}
-        </SelectField>
-        <TextAreaField
-          name="explanation"
-          label="Explanation"
-          hint="Optional. Students see it after they submit their answers."
-          rows={3}
-          maxLength={MAX_EXPLANATION_LENGTH}
-          defaultValue={edited?.explanation}
-        />
+        <QuestionFields defaults={edited ? toInput(edited) : undefined} />
       </FormDialog>
 
       <ConfirmDialog
         open={deleted !== null}
         title="Delete this question?"
         confirmLabel="Delete question"
-        onConfirm={() => deleteQuizQuestion(deleted?.id ?? "")}
+        onConfirm={() =>
+          runAction(
+            () => deleteQuizQuestion(deleted?.id ?? ""),
+            "Quiz question deleted.",
+          )
+        }
         onClose={backToList}
       >
         <strong className="text-slate-900">{deleted?.question}</strong> will be
@@ -216,5 +181,75 @@ export function QuizManager({ lesson, questions, onClose }: QuizManagerProps) {
         stay as they are.
       </ConfirmDialog>
     </>
+  );
+}
+
+function QuestionDetails({
+  question,
+  number,
+  isOnly,
+  onEdit,
+  onDelete,
+}: {
+  question: AdminQuizQuestion;
+  number: number;
+  /** The last question of a quiz can't be deleted. */
+  isOnly: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="px-4 pb-4">
+      <ul className="space-y-1.5 text-sm">
+        {question.options.map((option, index) => {
+          const correct = index === question.correctIndex;
+          return (
+            <li
+              key={index}
+              className={`flex gap-2.5 rounded-lg px-3 py-2 ${
+                correct
+                  ? "bg-teal-brand-soft font-medium text-teal-brand-strong"
+                  : "bg-slate-50"
+              }`}
+            >
+              <span className="font-semibold">{LETTERS[index]}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {option}
+              </span>
+              {correct && <span className="shrink-0">Correct ✓</span>}
+            </li>
+          );
+        })}
+      </ul>
+      {question.explanation && (
+        <p className="mt-3 text-sm leading-6 [overflow-wrap:anywhere] whitespace-pre-line text-slate-500">
+          {question.explanation}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          aria-label={`Edit question ${number}`}
+          onClick={onEdit}
+          className={buttonClass.smallBlue}
+        >
+          Edit
+        </button>
+        {isOnly ? (
+          <p className="text-sm text-slate-500">
+            To delete this question, add another one first.
+          </p>
+        ) : (
+          <button
+            type="button"
+            aria-label={`Delete question ${number}`}
+            onClick={onDelete}
+            className={buttonClass.smallRed}
+          >
+            Delete
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

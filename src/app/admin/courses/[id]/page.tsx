@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LessonManager } from "@/components/admin/LessonManager";
-import { BackLink } from "@/components/ui/BackLink";
+import { BackButton } from "@/components/ui/BackButton";
 import { requireRole } from "@/lib/auth/account";
 import { getAdminQuizQuestions, getCourse } from "@/lib/courses/queries";
 
@@ -18,7 +18,9 @@ export default async function ManageLessonsPage({
 
   return (
     <div data-wide>
-      <BackLink href="/admin">Back to Admin Dashboard</BackLink>
+      <div className="mb-4">
+        <BackButton href="/admin" label="Back to Admin Dashboard" />
+      </div>
       <LessonManager course={course} questions={questions} />
     </div>
   );

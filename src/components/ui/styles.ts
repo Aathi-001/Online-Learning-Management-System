@@ -1,5 +1,5 @@
 const button =
-  "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold whitespace-nowrap disabled:cursor-wait disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold whitespace-nowrap disabled:opacity-60";
 const large = `${button} min-h-11 px-5`;
 const small = `${button} min-h-10 px-3.5`;
 

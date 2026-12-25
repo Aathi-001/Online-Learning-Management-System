@@ -8,6 +8,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
+import { Select } from "@/components/ui/Select";
 import { register, signIn, type AuthFormState } from "@/lib/auth/actions";
 import { MAX_NAME_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/form-options";
 import type { UserRole } from "@/types/lms";
@@ -82,7 +83,7 @@ function SubmitButton({
     <button
       type="submit"
       disabled={pending}
-      className={`min-h-12 w-full rounded-xl px-4 text-sm font-semibold text-white shadow-lg disabled:cursor-wait ${BUTTON_COLORS[color]}`}
+      className={`min-h-12 w-full rounded-xl px-4 text-sm font-semibold text-white shadow-lg ${BUTTON_COLORS[color]}`}
     >
       {children}
     </button>
@@ -287,21 +288,16 @@ export function RegisterForm({ tracks }: { tracks: string[] }) {
             Learning Track
             <RequiredMark />
           </label>
-          <select
-            // Applies the saved choice again after React resets the form.
-            key={state.values?.track}
+          <Select
             id="track"
             name="track"
             required
-            defaultValue={state.values?.track}
+            defaultValue={state.values?.track ?? tracks[0]}
+            options={tracks.map((track) => ({ value: track, label: track }))}
             aria-invalid={Boolean(state.fieldErrors?.track)}
             aria-describedby={state.fieldErrors?.track && "track-error"}
-            className={controlClass}
-          >
-            {tracks.map((track) => (
-              <option key={track}>{track}</option>
-            ))}
-          </select>
+            className="mt-2 h-11.5"
+          />
           {state.fieldErrors?.track && (
             <p id="track-error" className="mt-1.5 text-sm text-red-700">
               {state.fieldErrors.track}
