@@ -14,17 +14,27 @@ A modern web platform built with Next.js for online course management, student l
 
 ### Prerequisites
 
-- Node.js (v18.18 or later)
+- Node.js (v20.9 or later)
 - npm
 
 ### Installation
 
 ```bash
 # Clone the repository
-git clone [https://github.com/Aathi-001/Online-Learning-Management-System.git](https://github.com/Aathi-001/Online-Learning-Management-System.git)
+git clone https://github.com/Aathi-001/Online-Learning-Management-System.git
 
 # Navigate to the project directory
 cd Online-Learning-Management-System
 
 # Install dependencies
 npm install
+
+# Start the development server at http://localhost:3000
+npm run dev
+```
+
+### Other scripts
+
+- `npm run build` creates a production build.
+- `npm start` serves the production build.
+- `npm run lint` runs ESLint.
