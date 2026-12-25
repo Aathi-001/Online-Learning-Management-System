@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Confirm your Evalyn account</title>
+  </head>
+  <body style="margin: 0; padding: 0; background-color: #f8fafc;">
+    <div style="display: none; max-height: 0; overflow: hidden;">
+      Confirm your email address to activate your Evalyn student account.
+    </div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f8fafc" style="background-color: #f8fafc;">
+      <tr>
+        <td align="center" style="padding: 32px 16px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width: 560px; background-color: #ffffff; border: 1px solid #e2e8f0; border-top: 4px solid #198AD2; border-radius: 16px; font-family: Inter, 'Segoe UI', Helvetica, Arial, sans-serif;">
+            <tr>
+              <td align="center" style="padding: 32px 32px 24px; border-bottom: 1px solid #e2e8f0;">
+                <!--
+                  Logo: email apps don't show SVG files. Once the site is online,
+                  you can replace the two lines below with a PNG logo:
+                  <img src="https://YOUR-SITE/evalyn-logo.png" width="160" alt="Evalyn" style="display: block; border: 0;" />
+                -->
+                <div style="font-size: 32px; line-height: 40px; font-weight: 800; color: #198AD2;">Evalyn</div>
+                <div style="font-size: 13px; line-height: 20px; font-weight: 600; color: #0E8F78;">Online Learning Platform</div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 32px; font-size: 16px; line-height: 26px; color: #475569;">
+                <h1 style="margin: 0 0 16px; font-size: 22px; line-height: 30px; font-weight: 700; color: #0f172a;">Confirm your email address</h1>
+                <p style="margin: 0 0 16px;">Dear Student,</p>
+                <p style="margin: 0 0 16px;">Welcome to Evalyn, and thank you for registering. To activate your student account, please confirm that this email address belongs to you.</p>
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin: 28px auto;">
+                  <tr>
+                    <td align="center" bgcolor="#198AD2" style="background-color: #198AD2; border-radius: 12px;">
+                      <a href="{{ .ConfirmationURL }}" style="display: inline-block; padding: 14px 32px; font-size: 16px; line-height: 20px; font-weight: 700; color: #ffffff; text-decoration: none;">Confirm Email Address</a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin: 0 0 8px; font-size: 14px; line-height: 22px;">If the button does not work, copy this link into your browser:</p>
+                <p style="margin: 0 0 24px; font-size: 13px; line-height: 20px; word-break: break-all;"><a href="{{ .ConfirmationURL }}" style="color: #106499;">{{ .ConfirmationURL }}</a></p>
+                <p style="margin: 0 0 24px; padding: 12px 16px; background-color: #e6f4f1; border-left: 4px solid #0E8F78; font-size: 14px; line-height: 22px; color: #334155;">For your security, this link works only once and expires after a limited time. If you did not create this account, you can ignore this email.</p>
+                <p style="margin: 0;">Kind regards,<br /><strong style="color: #0f172a;">The Evalyn Team</strong></p>
+              </td>
+            </tr>
+          </table>
+          <p style="margin: 20px 0 0; font-family: Inter, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12px; line-height: 18px; color: #64748b;">Evalyn Online Learning Management System<br />This is an automated message. Please do not reply.</p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

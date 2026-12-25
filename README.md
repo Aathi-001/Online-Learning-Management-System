@@ -7,15 +7,17 @@ A modern web platform built with Next.js for online course management, student l
 - **Framework:** [Next.js](https://nextjs.org/) (App Router)
 - **Language:** TypeScript
 - **Styling:** [Tailwind CSS](https://tailwindcss.com/)
-- **State & Persistence:** LocalStorage with pre-seeded sample data
+- **Accounts & Roles:** [Supabase](https://supabase.com/) Auth and a `profiles` table
+- **Course Data:** LocalStorage with pre-seeded sample data
 - **Package Manager:** npm
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js (v20.9 or later)
+- Node.js (v22 or later)
 - npm
+- A Supabase project
 
 ### Installation
 
@@ -29,9 +31,41 @@ cd Online-Learning-Management-System
 # Install dependencies
 npm install
 
+# Create your settings file, then fill in the two Supabase values
+cp .env.example .env.local
+
 # Start the development server at http://localhost:3000
 npm run dev
 ```
+
+### Supabase setup
+
+1. Run [`supabase/migrations/0001_profiles.sql`](supabase/migrations/0001_profiles.sql)
+   in the Supabase SQL Editor. It creates the `profiles` table, its row level
+   security policies, and a trigger that gives every new account a profile. It
+   is safe to run again.
+2. Roles live only in `public.profiles`. New accounts are students, except the
+   admin address set in that file. To make someone else an admin, run:
+
+   ```sql
+   update public.profiles set role = 'admin' where email = 'you@example.com';
+   ```
+
+   Keep "Confirm email" turned on in Supabase, so that nobody can register an
+   address that isn't theirs. On the sign-in page, the selected role card must
+   match the account's role.
+
+3. Before deploying, set the Site URL under Authentication > URL Configuration
+   to the deployed address, so that confirmation emails link to it.
+
+4. For the branded confirmation email, paste
+   [`supabase/templates/confirm-signup.html`](supabase/templates/confirm-signup.html)
+   into Authentication > Email Templates > Confirm signup.
+
+### Roles
+
+- **Student:** lands on `/courses`. New accounts are students by default.
+- **Admin:** lands on `/admin`, and can also open `/courses`.
 
 ### Other scripts
 

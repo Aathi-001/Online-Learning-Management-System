@@ -1,13 +1,20 @@
 @import "tailwindcss";
 
+/* Evalyn brand colors. The strong shades are for text and hover states. */
 @theme {
-  --color-accent: #1d4ed8;
-  --color-accent-hover: #1e40af;
-  --color-accent-soft: #eff6ff;
+  --color-accent: #198ad2;
+  --color-accent-strong: #106499;
+  --color-accent-soft: #e8f4fb;
+  --color-teal-brand: #0e8f78;
+  --color-teal-brand-strong: #0a6b5a;
+  --color-teal-brand-soft: #e6f4f1;
+
+  /* Shared by the page and footer. The header spans the full window. */
+  --container-page: 75rem;
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-inter);
 }
 
 /* The app is light mode only, whatever the system preference. */

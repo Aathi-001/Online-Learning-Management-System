@@ -1,13 +1,11 @@
-export default function HomePage() {
-  return (
-    <div className="max-w-2xl">
-      <h1 className="text-3xl font-semibold tracking-tight text-balance text-slate-900 sm:text-4xl">
-        Learn at your own pace
-      </h1>
-      <p className="mt-4 text-lg leading-8 text-slate-600">
-        Watch lessons, read the course notes, and pass a short quiz to complete
-        each one. Course browsing and sign-in are coming soon.
-      </p>
-    </div>
+import { redirect } from "next/navigation";
+import { getAccount } from "@/lib/auth/account";
+import { homeFor } from "@/lib/auth/routes";
+
+/** Has no content of its own: sends everyone to the right starting page. */
+export default async function HomePage() {
+  const account = await getAccount();
+  redirect(
+    account.status === "ready" ? homeFor(account.profile.role) : "/login",
   );
 }
