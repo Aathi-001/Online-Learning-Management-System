@@ -24,6 +24,59 @@ export interface Course {
   status: CourseStatus;
 }
 
+/** A quiz question as students get it: without the answer. */
+export interface QuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+}
+
+/** A quiz question with its answer. Only for admins. */
+export interface AdminQuizQuestion extends QuizQuestion {
+  lessonId: string;
+  /** Counts from 0. */
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface QuizResult {
+  score: number;
+  total: number;
+  passed: boolean;
+  answers: { id: string; correctIndex: number; explanation: string }[];
+}
+
+/** How far a student is in one course. */
+export interface CourseProgress {
+  lessonCount: number;
+  completedCount: number;
+  /** The average of the best attempt at each quiz, in percent. */
+  quizScore: number | null;
+}
+
+/** A row of the admin's student table: one student in one course. */
+export interface StudentProgress extends CourseProgress {
+  studentId: string;
+  name: string;
+  email: string;
+  track: string | null;
+  courseId: string;
+  courseTitle: string;
+}
+
+/**
+ * - `open`: the student can take it now.
+ * - `locked`: an earlier lesson must be completed first.
+ */
+export type LessonState = "completed" | "open" | "locked";
+
+export interface LessonStatus {
+  state: LessonState;
+  hasQuiz: boolean;
+  /** The best attempt, in percent. */
+  bestScore: number | null;
+}
+
 export interface CourseWithLessons extends Course {
   /** In the order students take them. */
   lessons: Lesson[];
@@ -40,7 +93,8 @@ export interface CatalogCourse extends Course {
   lessonCount: number;
   hasVideos: boolean;
   hasPdfs: boolean;
-  enrolled: boolean;
+  /** Null when the student isn't enrolled. */
+  progress: CourseProgress | null;
 }
 
 export interface AdminStats {
@@ -58,6 +112,16 @@ export type CourseInput = Record<
 >;
 export type LessonInput = Record<
   "title" | "description" | "videoUrl" | "pdfUrl" | "duration",
+  string
+>;
+export type QuizInput = Record<
+  | "question"
+  | "option0"
+  | "option1"
+  | "option2"
+  | "option3"
+  | "correctIndex"
+  | "explanation",
   string
 >;
 

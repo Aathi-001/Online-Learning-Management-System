@@ -13,7 +13,6 @@ import {
   TextAreaField,
   TextField,
 } from "@/components/ui/FormDialog";
-import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClass, cardClass, controlClass } from "@/components/ui/styles";
 import { deleteCourse, saveCourse, setCourseStatus } from "@/lib/courses/actions";
 import type { AdminCourse, CourseInput, Track } from "@/lib/courses/types";
@@ -46,15 +45,9 @@ type OpenDialog =
 interface CourseManagerProps {
   courses: AdminCourse[];
   tracks: Track[];
-  /** The statistics, which sit between the title and the table. */
-  children: React.ReactNode;
 }
 
-export function CourseManager({
-  courses,
-  tracks,
-  children,
-}: CourseManagerProps) {
+export function CourseManager({ courses, tracks }: CourseManagerProps) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [dialog, setDialog] = useState<OpenDialog>(null);
@@ -85,36 +78,29 @@ export function CourseManager({
 
   return (
     <>
-      <PageHeader
-        title="Course Management"
-        description="Create courses, add videos & PDFs, and manage publish status."
-      >
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={() => setDialog({ type: "tracks" })}
-            className={buttonClass.outline}
-          >
-            Manage Tracks
-          </button>
-          <button
-            type="button"
-            onClick={() => setDialog({ type: "create" })}
-            className={buttonClass.teal}
-          >
-            <span aria-hidden="true" className="text-lg leading-none">
-              +
-            </span>
-            Create New Course
-          </button>
-        </div>
-      </PageHeader>
-
-      {children}
+      <div className="mt-8 flex flex-wrap justify-end gap-3">
+        <button
+          type="button"
+          onClick={() => setDialog({ type: "tracks" })}
+          className={buttonClass.outline}
+        >
+          Manage Tracks
+        </button>
+        <button
+          type="button"
+          onClick={() => setDialog({ type: "create" })}
+          className={buttonClass.teal}
+        >
+          <span aria-hidden="true" className="text-lg leading-none">
+            +
+          </span>
+          Create New Course
+        </button>
+      </div>
 
       <section
         aria-labelledby="all-courses"
-        className={`${cardClass} mt-8 overflow-hidden`}
+        className={`${cardClass} mt-4 overflow-hidden`}
       >
         <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:px-7">
           <h2 id="all-courses" className="text-lg font-bold text-slate-900">
@@ -305,7 +291,8 @@ export function CourseManager({
         onClose={() => setDialog(null)}
       >
         <strong className="text-slate-900">{deleted?.title}</strong>, its lessons
-        and its enrollments will be deleted. This can&apos;t be undone. To hide
+        and quizzes, and all enrollments and student progress in it will be
+        deleted. This can&apos;t be undone. To hide
         the course from new students, unpublish it instead.
       </ConfirmDialog>
     </>

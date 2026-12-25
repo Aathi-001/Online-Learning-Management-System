@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { LessonManager } from "@/components/admin/LessonManager";
 import { BackLink } from "@/components/ui/BackLink";
 import { requireRole } from "@/lib/auth/account";
-import { getCourse } from "@/lib/courses/queries";
+import { getAdminQuizQuestions, getCourse } from "@/lib/courses/queries";
 
 export const metadata: Metadata = { title: "Manage lessons" };
 
@@ -14,11 +14,12 @@ export default async function ManageLessonsPage({
   await requireRole(["admin"], `/admin/courses/${id}`);
   const course = await getCourse(id);
   if (!course) notFound();
+  const questions = await getAdminQuizQuestions(id);
 
   return (
     <div data-wide>
-      <BackLink href="/admin">Back to Course Management</BackLink>
-      <LessonManager course={course} />
+      <BackLink href="/admin">Back to Admin Dashboard</BackLink>
+      <LessonManager course={course} questions={questions} />
     </div>
   );
 }

@@ -9,10 +9,13 @@ import type {
   CourseInput,
   CourseStatus,
   LessonInput,
+  QuizInput,
+  QuizResult,
 } from "@/lib/courses/types";
 import {
   checkCourse,
   checkLesson,
+  checkQuizQuestion,
   checkTrackName,
   isUuid,
 } from "@/lib/courses/validation";
@@ -212,6 +215,102 @@ export async function reorderLessons(
     return failure(error, "The lesson list has changed. Reload the page.");
   }
   return error ? failure(error) : saved();
+}
+
+/** Adds a question at the end of the lesson's quiz, or updates this one. */
+export async function saveQuizQuestion(
+  lessonId: string,
+  id: string | null,
+  input: QuizInput,
+): Promise<ActionResult<keyof QuizInput>> {
+  const auth = await authorize("admin");
+  if (auth.error !== undefined) return { ok: false, error: auth.error };
+  if (!isUuid(lessonId) || (id !== null && !isUuid(id))) {
+    return { ok: false, error: GONE };
+  }
+
+  const { row, fieldErrors } = checkQuizQuestion(input);
+  if (fieldErrors) return { ok: false, fieldErrors };
+
+  const table = auth.supabase.from("quizzes");
+  if (id) {
+    const { data, error } = await table
+      .update(row)
+      .eq("id", id)
+      .eq("lesson_id", lessonId)
+      .select("id");
+    if (error) return failure(error);
+    return data.length > 0 ? saved() : { ok: false, error: GONE };
+  }
+
+  const last = await table
+    .select("order_index")
+    .eq("lesson_id", lessonId)
+    .order("order_index", { ascending: false })
+    .limit(1);
+  if (last.error) return failure(last.error);
+
+  const { error } = await auth.supabase.from("quizzes").insert({
+    ...row,
+    lesson_id: lessonId,
+    order_index: (last.data[0]?.order_index ?? 0) + 1,
+  });
+  // 23503: the lesson was deleted in the meantime.
+  if (error) return failure(error, error.code === "23503" ? GONE : undefined);
+  return saved();
+}
+
+export async function deleteQuizQuestion(id: string): Promise<ActionResult> {
+  const auth = await authorize("admin");
+  if (auth.error !== undefined) return { ok: false, error: auth.error };
+  if (!isUuid(id)) return { ok: false, error: GONE };
+
+  const { error } = await auth.supabase.from("quizzes").delete().eq("id", id);
+  return error ? failure(error) : saved();
+}
+
+/** Marks a lesson without a quiz as completed. */
+export async function completeLesson(
+  lessonId: string,
+): Promise<{ error?: string }> {
+  const auth = await authorize("student");
+  if (auth.error !== undefined) return { error: auth.error };
+  if (!isUuid(lessonId)) return { error: GONE };
+
+  const { error } = await auth.supabase.rpc("complete_lesson", {
+    p_lesson_id: lessonId,
+  });
+  // The database writes the text of P0001 errors for students.
+  if (error) {
+    return failure(error, error.code === "P0001" ? error.message : undefined);
+  }
+  saved();
+  return {};
+}
+
+/**
+ * Grades a quiz. `answers` maps each question id to the chosen option. The
+ * database compares them with the right answers and saves the result.
+ */
+export async function submitQuiz(
+  lessonId: string,
+  answers: Record<string, number>,
+): Promise<{ error: string } | { error?: undefined; result: QuizResult }> {
+  const auth = await authorize("student");
+  if (auth.error !== undefined) return { error: auth.error };
+  if (!isUuid(lessonId) || typeof answers !== "object" || answers === null) {
+    return { error: GONE };
+  }
+
+  const { data, error } = await auth.supabase.rpc("submit_quiz", {
+    p_lesson_id: lessonId,
+    p_answers: answers,
+  });
+  if (error) {
+    return failure(error, error.code === "P0001" ? error.message : undefined);
+  }
+  saved();
+  return { result: data as QuizResult };
 }
 
 /** Enrolls the signed-in student, then opens the course. */

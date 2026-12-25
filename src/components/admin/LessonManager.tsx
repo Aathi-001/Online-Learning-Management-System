@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
+import { QuizManager } from "@/components/admin/QuizManager";
 import { StatusBadge } from "@/components/courses/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -11,6 +12,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { deleteLesson, reorderLessons, saveLesson } from "@/lib/courses/actions";
 import type {
+  AdminQuizQuestion,
   CourseWithLessons,
   Lesson,
   LessonInput,
@@ -22,7 +24,7 @@ import {
 
 type OpenDialog =
   | { type: "add" }
-  | { type: "edit" | "delete"; lesson: Lesson }
+  | { type: "edit" | "delete" | "quiz"; lesson: Lesson }
   | null;
 
 function MoveButton({
@@ -77,7 +79,13 @@ function ContentTag({ label, present }: { label: string; present: boolean }) {
   );
 }
 
-export function LessonManager({ course }: { course: CourseWithLessons }) {
+interface LessonManagerProps {
+  course: CourseWithLessons;
+  /** The quiz questions of all lessons, in order. */
+  questions: AdminQuizQuestion[];
+}
+
+export function LessonManager({ course, questions }: LessonManagerProps) {
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
@@ -85,6 +93,16 @@ export function LessonManager({ course }: { course: CourseWithLessons }) {
   const [lessons, setLessons] = useOptimistic(course.lessons);
   const edited = dialog?.type === "edit" ? dialog.lesson : null;
   const deleted = dialog?.type === "delete" ? dialog.lesson : null;
+  const quizLesson = dialog?.type === "quiz" ? dialog.lesson : null;
+
+  function questionsOf(lesson: Lesson | null) {
+    return questions.filter(({ lessonId }) => lessonId === lesson?.id);
+  }
+
+  function quizLabel(lesson: Lesson) {
+    const count = questionsOf(lesson).length;
+    return count > 0 ? `Quiz: ${count}` : "Quiz";
+  }
 
   function move(index: number, offset: -1 | 1) {
     const reordered = [...lessons];
@@ -173,6 +191,10 @@ export function LessonManager({ course }: { course: CourseWithLessons }) {
                         present={lesson.videoUrl !== null}
                       />
                       <ContentTag label="PDF" present={lesson.pdfUrl !== null} />
+                      <ContentTag
+                        label={quizLabel(lesson)}
+                        present={questionsOf(lesson).length > 0}
+                      />
                     </p>
                   </div>
                 </div>
@@ -189,6 +211,14 @@ export function LessonManager({ course }: { course: CourseWithLessons }) {
                     disabled={pending || index === lessons.length - 1}
                     onClick={() => move(index, 1)}
                   />
+                  <button
+                    type="button"
+                    aria-label={`Manage quiz of ${lesson.title}`}
+                    onClick={() => setDialog({ type: "quiz", lesson })}
+                    className={buttonClass.smallTeal}
+                  >
+                    Manage Quiz
+                  </button>
                   <button
                     type="button"
                     aria-label={`Edit ${lesson.title}`}
@@ -259,6 +289,12 @@ export function LessonManager({ course }: { course: CourseWithLessons }) {
         />
       </FormDialog>
 
+      <QuizManager
+        lesson={quizLesson}
+        questions={questionsOf(quizLesson)}
+        onClose={() => setDialog(null)}
+      />
+
       <ConfirmDialog
         open={deleted !== null}
         title="Delete this lesson?"
@@ -266,8 +302,8 @@ export function LessonManager({ course }: { course: CourseWithLessons }) {
         onConfirm={() => deleteLesson(deleted?.id ?? "")}
         onClose={() => setDialog(null)}
       >
-        <strong className="text-slate-900">{deleted?.title}</strong> will be
-        deleted. This can&apos;t be undone.
+        <strong className="text-slate-900">{deleted?.title}</strong>, its quiz
+        and the student progress in it will be deleted. This can&apos;t be undone.
       </ConfirmDialog>
     </>
   );

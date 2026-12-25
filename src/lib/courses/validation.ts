@@ -1,9 +1,16 @@
-import type { CourseInput, LessonInput } from "@/lib/courses/types";
+import type {
+  CourseInput,
+  LessonInput,
+  QuizInput,
+} from "@/lib/courses/types";
 
-// The database checks the same limits (see supabase/migrations/0002_courses.sql).
+// The database checks the same limits (see supabase/migrations).
 export const MAX_TITLE_LENGTH = 150;
 export const MAX_TRACK_LENGTH = 60;
 export const MAX_DESCRIPTION_LENGTH = 5000;
+export const MAX_QUESTION_LENGTH = 1000;
+export const MAX_OPTION_LENGTH = 300;
+export const MAX_EXPLANATION_LENGTH = 2000;
 const MAX_URL_LENGTH = 2000;
 
 const DURATION_PATTERN = /^(\d{1,2}:[0-5]\d|\d{1,3}):[0-5]\d$/;
@@ -124,5 +131,44 @@ export function checkLesson(input: LessonInput) {
           ? "Use minutes and seconds, like 12:30."
           : undefined,
     },
+  );
+}
+
+const OPTION_FIELDS = ["option0", "option1", "option2", "option3"] as const;
+
+export function checkQuizQuestion(input: QuizInput) {
+  const question = clean(input.question);
+  const options = OPTION_FIELDS.map((field) => clean(input[field]));
+  const correctIndex = ["0", "1", "2", "3"].indexOf(input.correctIndex);
+  const explanation = clean(input.explanation);
+
+  const errors: Errors<QuizInput> = {
+    question: checkText(question, {
+      label: "question",
+      max: MAX_QUESTION_LENGTH,
+      required: true,
+    }),
+    correctIndex:
+      correctIndex === -1 ? "Choose the correct answer." : undefined,
+    explanation: checkText(explanation, {
+      label: "explanation",
+      max: MAX_EXPLANATION_LENGTH,
+    }),
+  };
+  options.forEach((option, index) => {
+    errors[OPTION_FIELDS[index]] =
+      checkText(option, {
+        label: "text for this option",
+        max: MAX_OPTION_LENGTH,
+        required: true,
+      }) ??
+      (options.indexOf(option) < index
+        ? "This is the same as another option."
+        : undefined);
+  });
+
+  return result<QuizInput, object>(
+    { question, options, correct_option_index: correctIndex, explanation },
+    errors,
   );
 }

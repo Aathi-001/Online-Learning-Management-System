@@ -4,10 +4,16 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { cache } from "react";
 import type {
   AdminCourse,
+  AdminQuizQuestion,
   AdminStats,
   CatalogCourse,
   Course,
+  CourseProgress,
   CourseWithLessons,
+  Lesson,
+  LessonStatus,
+  QuizQuestion,
+  StudentProgress,
   Track,
 } from "@/lib/courses/types";
 import { isUuid } from "@/lib/courses/validation";
@@ -18,9 +24,18 @@ import { createClient } from "@/lib/supabase/server";
 const COURSE_COLUMNS =
   "id, title, description, track, thumbnailUrl:thumbnail_url, status";
 
+/** The codes for a table, column or function that does not exist. */
+const MISSING_CODES = [
+  "PGRST200",
+  "PGRST202",
+  "PGRST205",
+  "42P01",
+  "42703",
+  "42883",
+];
+
 function fail(what: string, error: PostgrestError): never {
-  // The codes for a table that does not exist.
-  const hint = ["PGRST205", "PGRST200", "42P01"].includes(error.code)
+  const hint = MISSING_CODES.includes(error.code)
     ? " Have all the files in supabase/migrations been run?"
     : "";
   throw new Error(
@@ -85,7 +100,7 @@ export async function getAdminCourses(): Promise<AdminCourse[]> {
  */
 export async function getCatalog(userId: string): Promise<CatalogCourse[]> {
   const supabase = await createClient();
-  const [courses, enrollments] = await Promise.all([
+  const [courses, progress] = await Promise.all([
     supabase
       .from("courses")
       .select(`${COURSE_COLUMNS}, lessons(video_url, pdf_url)`)
@@ -97,24 +112,31 @@ export async function getCatalog(userId: string): Promise<CatalogCourse[]> {
         { merge: false }
       >(),
     supabase
-      .from("enrollments")
-      .select("course_id")
+      .from("enrollment_progress")
+      .select(
+        "courseId:course_id, lessonCount:lesson_count, completedCount:completed_count, quizScore:quiz_score",
+      )
       .eq("student_id", userId)
-      .overrideTypes<{ course_id: string }[], { merge: false }>(),
+      .overrideTypes<
+        (CourseProgress & { courseId: string })[],
+        { merge: false }
+      >(),
   ]);
   if (courses.error) fail("the courses", courses.error);
-  if (enrollments.error) fail("the enrollments", enrollments.error);
+  if (progress.error) fail("your progress", progress.error);
 
-  const enrolledIds = new Set(enrollments.data.map((row) => row.course_id));
+  const progressByCourse = new Map(
+    progress.data.map((row) => [row.courseId, row]),
+  );
   return courses.data
     .map(({ lessons, ...course }) => ({
       ...course,
       lessonCount: lessons.length,
       hasVideos: lessons.some((lesson) => lesson.video_url),
       hasPdfs: lessons.some((lesson) => lesson.pdf_url),
-      enrolled: enrolledIds.has(course.id),
+      progress: progressByCourse.get(course.id) ?? null,
     }))
-    .filter((course) => course.status === "published" || course.enrolled);
+    .filter((course) => course.status === "published" || course.progress);
 }
 
 /** Returns null when the course doesn't exist or this user may not see it. */
@@ -149,4 +171,111 @@ export async function isEnrolled(
     .eq("course_id", courseId);
   if (error) fail("the enrollment", error);
   return (count ?? 0) > 0;
+}
+
+/** The track that the student chose at registration, if it still exists. */
+export async function getRegisteredTrack(
+  userId: string,
+): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("track")
+    .eq("id", userId)
+    .maybeSingle<{ track: string | null }>();
+  if (error) fail("your track", error);
+  return data?.track ?? null;
+}
+
+/** One row for each student and course. Empty for anyone but admins. */
+export async function getStudentProgress(): Promise<StudentProgress[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_student_progress");
+  if (error) fail("the student progress", error);
+  return data as StudentProgress[];
+}
+
+/** Every question of a course, with the answers. Empty for students. */
+export async function getAdminQuizQuestions(
+  courseId: string,
+): Promise<AdminQuizQuestion[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .rpc("get_quiz_questions", { p_course_id: courseId })
+    .select(
+      "id, lessonId:lesson_id, question, options, correctIndex:correct_option_index, explanation",
+    );
+  if (error) fail("the quizzes", error);
+  return data as unknown as AdminQuizQuestion[];
+}
+
+export async function getQuiz(lessonId: string): Promise<QuizQuestion[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("quizzes")
+    .select("id, question, options")
+    .eq("lesson_id", lessonId)
+    .order("order_index")
+    .order("created_at")
+    .overrideTypes<QuizQuestion[], { merge: false }>();
+  if (error) fail("the quiz", error);
+  return data;
+}
+
+/**
+ * The state of each lesson, in the same order as `lessons`. A lesson is locked
+ * until every earlier one is completed. The database applies the same rule when
+ * a result is saved (check_lesson_open in 0004_quizzes_progress.sql).
+ */
+export async function getLessonStatuses(
+  userId: string,
+  lessons: Lesson[],
+  { unlockAll }: { unlockAll: boolean },
+): Promise<LessonStatus[]> {
+  if (lessons.length === 0) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("lessons")
+    .select(
+      // Not quizzes(count): that needs access to the hidden answer columns.
+      "id, quizzes(id), lesson_progress(id), quiz_attempts(score, total)",
+    )
+    .in(
+      "id",
+      lessons.map(({ id }) => id),
+    )
+    // Admins can read the rows of every student.
+    .eq("lesson_progress.student_id", userId)
+    .eq("quiz_attempts.student_id", userId)
+    .overrideTypes<
+      {
+        id: string;
+        quizzes: { id: string }[];
+        lesson_progress: { id: string }[];
+        quiz_attempts: { score: number; total: number }[];
+      }[],
+      { merge: false }
+    >();
+  if (error) fail("your progress", error);
+
+  const rows = new Map(data.map((row) => [row.id, row]));
+  let earlierCompleted = true;
+  return lessons.map(({ id }) => {
+    const row = rows.get(id);
+    const completed = (row?.lesson_progress ?? []).length > 0;
+    const scores = (row?.quiz_attempts ?? []).map(({ score, total }) =>
+      Math.round((score / total) * 100),
+    );
+    const state = completed
+      ? "completed"
+      : unlockAll || earlierCompleted
+        ? "open"
+        : "locked";
+    earlierCompleted &&= completed;
+    return {
+      state,
+      hasQuiz: (row?.quizzes ?? []).length > 0,
+      bestScore: scores.length > 0 ? Math.max(...scores) : null,
+    };
+  });
 }

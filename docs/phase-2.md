@@ -28,7 +28,8 @@ access for students and admins. For setup steps, see the
   already registered. Please sign in instead."
 - The student must open the link in the confirmation email before signing in.
 - The learning tracks come from the `tracks` table since Phase 3.
-- The learning track is saved in the Supabase user metadata, not in `profiles`.
+- The learning track is saved in the Supabase user metadata. Since Phase 4 it is
+  also in `profiles.track`.
 
 **Sign-in**
 
@@ -59,7 +60,7 @@ access for students and admins. For setup steps, see the
   `src/lib/auth/routes.ts`.
 
 `public.profiles` has these columns: `id`, `email`, `full_name`, `role` and
-`created_at`.
+`created_at`. Phase 4 added `track`.
 
 ## Main files
 

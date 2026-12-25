@@ -57,7 +57,9 @@ npm run dev
 3. Run [`supabase/migrations/0002_courses.sql`](supabase/migrations/0002_courses.sql)
    the same way. It creates the `courses`, `lessons` and `enrollments` tables.
    Then run [`supabase/migrations/0003_tracks.sql`](supabase/migrations/0003_tracks.sql)
-   for the learning tracks.
+   for the learning tracks, and
+   [`supabase/migrations/0004_quizzes_progress.sql`](supabase/migrations/0004_quizzes_progress.sql)
+   for quizzes and student progress.
 
 4. Before deploying, set the Site URL under Authentication > URL Configuration
    to the deployed address, so that confirmation emails link to it.

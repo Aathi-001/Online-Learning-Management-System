@@ -12,7 +12,7 @@ lessons, and students browse, enroll and watch lessons.
 
 | Path | Who can open it | What it does |
 | --- | --- | --- |
-| `/admin` | Admins | Statistics and the course table |
+| `/admin` | Admins | Statistics and the course table. Phase 4 added a Students tab |
 | `/admin/courses/[id]` | Admins | Lesson manager for one course |
 | `/courses` | Students and admins | Course catalog with track filters |
 | `/courses/[id]` | Students and admins | Lesson player, or the enroll page for students who aren't enrolled |
@@ -87,8 +87,8 @@ Developer Tools. Tracks already typed into courses are added too.
   table. An open page shows a change after its next load.
 - A track that a course uses can't be deleted. The dialog shows how many courses
   use it, and the database refuses it too. Move those courses first.
-- Deleting a track doesn't change students who chose it when they registered.
-  Their choice stays in their Supabase user metadata.
+- Deleting a track clears it from the profiles of students who registered with it
+  (since Phase 4). Their choice stays in their Supabase user metadata.
 - If a track is deleted while someone is registering with it, they are asked to
   choose another one.
 - With no tracks at all, registration works without the track field.
@@ -97,8 +97,8 @@ Developer Tools. Tracks already typed into courses are added too.
 
 - The catalog shows published courses, plus unpublished ones that the student is
   enrolled in. The button is Enroll Now or Continue Learning.
-- Continue Learning opens the first lesson. Remembering the last one needs the
-  progress tracking of a later phase.
+- Continue Learning opens the first lesson that isn't completed (since
+  [Phase 4](phase-4.md)).
 - The player shows the lesson list, the video, the description and an Open PDF
   Notes button. The PDF opens in a new tab, where it can be downloaded.
 - Supported videos: YouTube links of any form, and links to `.mp4`, `.m4v`,
